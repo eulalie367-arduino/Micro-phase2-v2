@@ -1,5 +1,33 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Logo Nav, Page Titles, Valid Links (Features #12, #17, #18)
+
+### Completed Features
+
+**Feature #12: Clicking logo navigates to dashboard** ✅ PASSING
+- Verified "Acropolis" brand link in navbar navigates to #dashboard
+- Tested from Commands page, confirmed URL change and Dashboard content rendered
+- Zero JS console errors
+
+**Feature #17: Page title updates per route** ✅ PASSING
+- Added PAGE_TITLES mapping and useEffect to update document.title on page change
+- Verified: Dashboard → "Dashboard - Acropolis", Devices → "Devices - Acropolis", Commands → "Commands - Acropolis", Telemetry → "Telemetry - Acropolis"
+- Works with both direct URL navigation and nav link clicks
+
+**Feature #18: All internal links have valid hrefs** ✅ PASSING
+- Inspected all anchor tags in app.jsx: navbar brand (#dashboard), 5 nav links (#dashboard, #telemetry, #log-viewer, #commands, #devices), 404 page "Return to Dashboard" (#dashboard)
+- No bare # or empty hrefs found
+- Clicked every link in browser automation, all navigate correctly with no 404s
+- 404 page "Return to Dashboard" also verified working
+
+### Current Status
+- 3 features completed this session (#12, #17, #18)
+- All verified via browser automation
+- Server running on port 3000
+- Note: WebSocket errors (403) on telemetry page are pre-existing, unrelated to these features
+
+---
+
 ## Session: 2026-03-15 - Dashboard Nav, Telemetry Details, Real DB Records (Features #8, #47, #25)
 
 ### Completed Features
