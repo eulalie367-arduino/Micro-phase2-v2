@@ -1,0 +1,458 @@
+/* Acropolis Dashboard - React SPA */
+
+const { useState, useEffect, useCallback } = React;
+
+const API_BASE = '/api';
+
+// --- Navigation Bar ---
+function Navbar({ currentPage, onNavigate }) {
+    const links = [
+        { id: 'dashboard', label: 'Dashboard', icon: '\u25A3' },
+        { id: 'telemetry', label: 'Telemetry', icon: '\u25A3' },
+        { id: 'log-viewer', label: 'Log Viewer', icon: '\u25A3' },
+        { id: 'commands', label: 'Commands', icon: '\u25A3' },
+        { id: 'devices', label: 'Devices', icon: '\u25A3' },
+    ];
+
+    return (
+        <nav className="navbar">
+            <a href="#" className="navbar-brand" onClick={(e) => { e.preventDefault(); onNavigate('dashboard'); }}>
+                Acropolis
+            </a>
+            <ul className="navbar-links">
+                {links.map(link => (
+                    <li key={link.id}>
+                        <a
+                            href={'#' + link.id}
+                            className={currentPage === link.id ? 'active' : ''}
+                            onClick={(e) => { e.preventDefault(); onNavigate(link.id); }}
+                            data-nav={link.id}
+                        >
+                            {link.label}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        </nav>
+    );
+}
+
+// --- Dashboard Page ---
+function DashboardPage() {
+    const [stats, setStats] = useState({ commands: 0, telemetry: 0, devices: 0, logs: 0 });
+    const [health, setHealth] = useState(null);
+
+    useEffect(() => {
+        Promise.all([
+            fetch(API_BASE + '/commands').then(r => r.json()),
+            fetch(API_BASE + '/telemetry').then(r => r.json()),
+            fetch(API_BASE + '/devices').then(r => r.json()),
+            fetch(API_BASE + '/logs').then(r => r.json()),
+            fetch(API_BASE + '/health').then(r => r.json()),
+        ]).then(([cmds, tel, devs, logs, h]) => {
+            setStats({
+                commands: cmds.length,
+                telemetry: tel.length,
+                devices: devs.length,
+                logs: logs.length,
+            });
+            setHealth(h);
+        }).catch(err => console.error('Failed to load dashboard stats:', err));
+    }, []);
+
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Dashboard</h1>
+                <p>System overview for Project Acropolis</p>
+            </div>
+            <div className="stats-grid">
+                <div className="stat-card">
+                    <div className="stat-value">{stats.commands}</div>
+                    <div className="stat-label">Commands</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-value">{stats.telemetry}</div>
+                    <div className="stat-label">Telemetry</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-value">{stats.devices}</div>
+                    <div className="stat-label">Devices</div>
+                </div>
+                <div className="stat-card">
+                    <div className="stat-value">{stats.logs}</div>
+                    <div className="stat-label">Log Entries</div>
+                </div>
+            </div>
+            <div className="card">
+                <h2>System Health</h2>
+                {health ? (
+                    <div>
+                        <p>Status: <span className={"badge " + (health.status === 'ok' ? 'badge-online' : 'badge-offline')}>{health.status}</span></p>
+                        <p style={{marginTop: '8px'}}>Database: <span className={"badge " + (health.database === 'connected' ? 'badge-online' : 'badge-offline')}>{health.database}</span></p>
+                    </div>
+                ) : <p>Loading...</p>}
+            </div>
+        </div>
+    );
+}
+
+// --- Telemetry Page ---
+function TelemetryPage() {
+    const [telemetry, setTelemetry] = useState([]);
+
+    const loadTelemetry = useCallback(() => {
+        fetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
+    }, []);
+
+    useEffect(() => { loadTelemetry(); }, [loadTelemetry]);
+
+    // Auto-refresh every 5 seconds
+    useEffect(() => {
+        const interval = setInterval(loadTelemetry, 5000);
+        return () => clearInterval(interval);
+    }, [loadTelemetry]);
+
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Telemetry</h1>
+                <p>Real-time telemetry data from NATS subscriptions</p>
+            </div>
+            <div className="card">
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <h2>Telemetry Messages ({telemetry.length})</h2>
+                    <button className="btn btn-primary btn-sm" onClick={loadTelemetry}>Refresh</button>
+                </div>
+                {telemetry.length === 0 ? (
+                    <div className="empty-state"><p>No telemetry data received yet</p></div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Subject</th>
+                                <th>Payload</th>
+                                <th>Source</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {telemetry.map(t => (
+                                <tr key={t.id}>
+                                    <td>{t.id}</td>
+                                    <td><span className="badge badge-info">{t.subject}</span></td>
+                                    <td><code>{t.payload}</code></td>
+                                    <td>{t.source}</td>
+                                    <td>{t.timestamp}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// --- Log Viewer Page ---
+function LogViewerPage() {
+    const [logs, setLogs] = useState([]);
+    const [newLog, setNewLog] = useState({ level: 'INFO', message: '' });
+
+    const loadLogs = useCallback(() => {
+        fetch(API_BASE + '/logs').then(r => r.json()).then(setLogs).catch(console.error);
+    }, []);
+
+    useEffect(() => { loadLogs(); }, [loadLogs]);
+
+    const addLog = () => {
+        if (!newLog.message.trim()) return;
+        fetch(API_BASE + '/logs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newLog),
+        }).then(r => r.json()).then(() => {
+            setNewLog({ level: 'INFO', message: '' });
+            loadLogs();
+        }).catch(console.error);
+    };
+
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Log Viewer</h1>
+                <p>System-wide NATS message logs</p>
+            </div>
+            <div className="card">
+                <h2>Add Log Entry</h2>
+                <div className="form-row">
+                    <div className="form-group" style={{flex: '0 0 120px'}}>
+                        <label>Level</label>
+                        <select className="form-select" value={newLog.level} onChange={e => setNewLog({...newLog, level: e.target.value})}>
+                            <option value="DEBUG">DEBUG</option>
+                            <option value="INFO">INFO</option>
+                            <option value="WARN">WARN</option>
+                            <option value="ERROR">ERROR</option>
+                        </select>
+                    </div>
+                    <div className="form-group">
+                        <label>Message</label>
+                        <input className="form-input" value={newLog.message} onChange={e => setNewLog({...newLog, message: e.target.value})} placeholder="Enter log message..." />
+                    </div>
+                    <div className="form-group" style={{flex: '0 0 auto'}}>
+                        <label>&nbsp;</label>
+                        <button className="btn btn-primary" onClick={addLog}>Add Log</button>
+                    </div>
+                </div>
+            </div>
+            <div className="card">
+                <h2>Log Entries ({logs.length})</h2>
+                {logs.length === 0 ? (
+                    <div className="empty-state"><p>No log entries yet</p></div>
+                ) : (
+                    logs.map(log => (
+                        <div key={log.id} className="log-entry">
+                            <span className="log-time">{log.timestamp}</span>
+                            <span className={"log-level log-level-" + log.level}>[{log.level}]</span>
+                            <span>{log.message}</span>
+                        </div>
+                    ))
+                )}
+            </div>
+        </div>
+    );
+}
+
+// --- Commands Page ---
+function CommandsPage() {
+    const [commands, setCommands] = useState([]);
+    const [newCmd, setNewCmd] = useState({ subject: '', payload: '' });
+
+    const loadCommands = useCallback(() => {
+        fetch(API_BASE + '/commands').then(r => r.json()).then(setCommands).catch(console.error);
+    }, []);
+
+    useEffect(() => { loadCommands(); }, [loadCommands]);
+
+    const sendCommand = () => {
+        if (!newCmd.subject.trim() || !newCmd.payload.trim()) return;
+        fetch(API_BASE + '/commands', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newCmd),
+        }).then(r => r.json()).then(() => {
+            setNewCmd({ subject: '', payload: '' });
+            loadCommands();
+        }).catch(console.error);
+    };
+
+    const deleteCommand = (id) => {
+        fetch(API_BASE + '/commands/' + id, { method: 'DELETE' })
+            .then(() => loadCommands())
+            .catch(console.error);
+    };
+
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Commands</h1>
+                <p>Send control commands to ESP32 nodes via NATS</p>
+            </div>
+            <div className="card">
+                <h2>Send Command</h2>
+                <div className="form-row">
+                    <div className="form-group">
+                        <label>Subject</label>
+                        <input className="form-input" value={newCmd.subject} onChange={e => setNewCmd({...newCmd, subject: e.target.value})} placeholder="e.g. command.led_on" />
+                    </div>
+                    <div className="form-group">
+                        <label>Payload</label>
+                        <input className="form-input" value={newCmd.payload} onChange={e => setNewCmd({...newCmd, payload: e.target.value})} placeholder='e.g. {"state": "on"}' />
+                    </div>
+                    <div className="form-group" style={{flex: '0 0 auto'}}>
+                        <label>&nbsp;</label>
+                        <button className="btn btn-primary" onClick={sendCommand}>Send</button>
+                    </div>
+                </div>
+            </div>
+            <div className="card">
+                <h2>Command History ({commands.length})</h2>
+                {commands.length === 0 ? (
+                    <div className="empty-state"><p>No commands sent yet</p></div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Subject</th>
+                                <th>Payload</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {commands.map(cmd => (
+                                <tr key={cmd.id}>
+                                    <td>{cmd.id}</td>
+                                    <td>{cmd.subject}</td>
+                                    <td>{cmd.payload}</td>
+                                    <td><span className={"badge badge-" + cmd.status}>{cmd.status}</span></td>
+                                    <td>{cmd.created_at}</td>
+                                    <td><button className="btn btn-danger btn-sm" onClick={() => deleteCommand(cmd.id)}>Delete</button></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// --- Devices Page ---
+function DevicesPage() {
+    const [devices, setDevices] = useState([]);
+    const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
+
+    const loadDevices = useCallback(() => {
+        fetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
+    }, []);
+
+    useEffect(() => { loadDevices(); }, [loadDevices]);
+
+    const addDevice = () => {
+        if (!newDevice.name.trim() || !newDevice.type.trim()) return;
+        fetch(API_BASE + '/devices', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newDevice),
+        }).then(r => r.json()).then(() => {
+            setNewDevice({ name: '', type: '', status: 'offline' });
+            loadDevices();
+        }).catch(console.error);
+    };
+
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Devices</h1>
+                <p>Connected edge computing devices</p>
+            </div>
+            <div className="card">
+                <h2>Register Device</h2>
+                <div className="form-row">
+                    <div className="form-group">
+                        <label>Name</label>
+                        <input className="form-input" value={newDevice.name} onChange={e => setNewDevice({...newDevice, name: e.target.value})} placeholder="e.g. ESP32-Node-1" />
+                    </div>
+                    <div className="form-group">
+                        <label>Type</label>
+                        <input className="form-input" value={newDevice.type} onChange={e => setNewDevice({...newDevice, type: e.target.value})} placeholder="e.g. ESP32-S3" />
+                    </div>
+                    <div className="form-group" style={{flex: '0 0 120px'}}>
+                        <label>Status</label>
+                        <select className="form-select" value={newDevice.status} onChange={e => setNewDevice({...newDevice, status: e.target.value})}>
+                            <option value="online">Online</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                    <div className="form-group" style={{flex: '0 0 auto'}}>
+                        <label>&nbsp;</label>
+                        <button className="btn btn-primary" onClick={addDevice}>Add</button>
+                    </div>
+                </div>
+            </div>
+            <div className="card">
+                <h2>Device List ({devices.length})</h2>
+                {devices.length === 0 ? (
+                    <div className="empty-state"><p>No devices registered</p></div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Last Seen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {devices.map(dev => (
+                                <tr key={dev.id}>
+                                    <td>{dev.id}</td>
+                                    <td>{dev.name}</td>
+                                    <td>{dev.type}</td>
+                                    <td><span className={"badge badge-" + dev.status}>{dev.status}</span></td>
+                                    <td>{dev.last_seen}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// --- 404 Not Found Page ---
+function NotFoundPage({ pageName }) {
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>404 - Page Not Found</h1>
+                <p>The page you are looking for does not exist.</p>
+            </div>
+            <div className="card">
+                <div className="empty-state">
+                    <p>The route <strong>"{pageName}"</strong> could not be found.</p>
+                    <p style={{marginTop: '16px'}}>
+                        <a href="#dashboard" style={{color: '#4fc3f7', textDecoration: 'underline', cursor: 'pointer'}}>
+                            Return to Dashboard
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// --- App Root ---
+const VALID_PAGES = ['dashboard', 'telemetry', 'log-viewer', 'commands', 'devices'];
+
+function App() {
+    const getPageFromHash = () => {
+        const hash = window.location.hash.replace('#', '') || 'dashboard';
+        return hash;
+    };
+
+    const [currentPage, setCurrentPage] = useState(getPageFromHash);
+
+    useEffect(() => {
+        const handleHashChange = () => setCurrentPage(getPageFromHash());
+        window.addEventListener('hashchange', handleHashChange);
+        return () => window.removeEventListener('hashchange', handleHashChange);
+    }, []);
+
+    const renderPage = () => {
+        switch (currentPage) {
+            case 'dashboard': return <DashboardPage />;
+            case 'telemetry': return <TelemetryPage />;
+            case 'log-viewer': return <LogViewerPage />;
+            case 'commands': return <CommandsPage />;
+            case 'devices': return <DevicesPage />;
+            default: return <NotFoundPage pageName={currentPage} />;
+        }
+    };
+
+    return (
+        <div>
+            <Navbar currentPage={currentPage} onNavigate={(page) => { window.location.hash = page; }} />
+            {renderPage()}
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
