@@ -721,6 +721,35 @@ function DevicesPage() {
     );
 }
 
+// --- Footer ---
+function Footer() {
+    const currentYear = new Date().getFullYear();
+    return (
+        <footer className="footer">
+            <div className="footer-content">
+                <div className="footer-brand">
+                    <a href="#dashboard" className="footer-logo">Acropolis</a>
+                    <span className="footer-tagline">Distributed AI Mesh for Edge Computing</span>
+                </div>
+                <div className="footer-links">
+                    <a href="#dashboard">Dashboard</a>
+                    <a href="#telemetry">Telemetry</a>
+                    <a href="#commands">Commands</a>
+                    <a href="#devices">Devices</a>
+                    <a href="#log-viewer">Log Viewer</a>
+                </div>
+                <div className="footer-meta">
+                    <span>&copy; {currentYear} Project Acropolis</span>
+                    <span className="footer-separator">|</span>
+                    <a href="https://github.com/project-acropolis" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    <span className="footer-separator">|</span>
+                    <span>v2.0</span>
+                </div>
+            </div>
+        </footer>
+    );
+}
+
 // --- 404 Not Found Page ---
 function NotFoundPage({ pageName }) {
     return (
@@ -806,9 +835,12 @@ function App() {
     };
 
     return (
-        <div>
+        <div className="app-wrapper">
             <Navbar currentPage={currentPage} />
-            {renderPage()}
+            <div className="app-body">
+                {renderPage()}
+            </div>
+            <Footer />
         </div>
     );
 }
