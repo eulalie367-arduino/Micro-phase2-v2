@@ -1,5 +1,33 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Dashboard Nav, Telemetry Details, Real DB Records (Features #8, #47, #25)
+
+### Completed Features
+
+**Feature #8: Dashboard page accessible from nav** PASSING
+- Verified Dashboard link in nav bar navigates to dashboard page
+- Dashboard shows stats cards (Commands, Telemetry, Devices, Log Entries) and System Health
+- Link shows active state, zero console errors
+
+**Feature #47: View telemetry message details** PASSING
+- Added TelemetryDetailModal component with click-to-view on telemetry rows
+- Modal displays: subject (badge), pretty-printed JSON payload, source, timestamp
+- Close button and overlay click dismiss modal; Escape key also closes
+- Added modal CSS styles (overlay, animations, detail rows)
+- Rows show cursor:pointer to indicate clickability
+
+**Feature #25: Telemetry list shows real database records** PASSING
+- Posted unique telemetry with VERIFY_REAL_TELEM_88, verified it appears in UI
+- No mock data patterns found in codebase (grep scan clean)
+- All telemetry entries come from real SQLite database
+
+### Current Status
+- 3 features completed this session
+- All verified via browser automation with zero console errors
+- Committed: 22e8fde
+
+---
+
 ## Session: 2026-03-15 - Device CRUD & Payload Verification (Features #35, #38, #39)
 
 ### Completed Features
