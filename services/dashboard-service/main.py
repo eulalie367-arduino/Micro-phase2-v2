@@ -157,7 +157,7 @@ async def list_commands():
 
 @app.post("/api/commands", status_code=201)
 async def create_command(cmd: CommandCreate):
-    """Create a new command."""
+    """Create a new command and publish to NATS if connected."""
     conn = get_connection()
     try:
         cursor = conn.execute(
@@ -165,9 +165,21 @@ async def create_command(cmd: CommandCreate):
             (cmd.subject, cmd.payload, cmd.status or "pending"),
         )
         conn.commit()
+        command_id = cursor.lastrowid
+
+        # Try to publish to NATS and update status accordingly
+        nats_ok = await publish_message(cmd.subject, cmd.payload)
+        if nats_ok:
+            conn.execute(
+                "UPDATE commands SET status = ? WHERE id = ?",
+                ("sent", command_id),
+            )
+            conn.commit()
+            logger.info("Command %d published to NATS, status updated to 'sent'", command_id)
+
         row = conn.execute(
             "SELECT id, subject, payload, status, created_at FROM commands WHERE id = ?",
-            (cursor.lastrowid,),
+            (command_id,),
         ).fetchone()
         return dict(row)
     finally:

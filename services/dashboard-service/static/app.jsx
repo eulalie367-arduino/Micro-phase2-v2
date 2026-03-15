@@ -545,12 +545,18 @@ function DevicesPage() {
     const [devices, setDevices] = useState([]);
     const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
     const [feedback, setFeedback] = useState(null);
+    const [editingDevice, setEditingDevice] = useState(null);
 
     const loadDevices = useCallback(() => {
         fetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
     }, []);
 
     useEffect(() => { loadDevices(); }, [loadDevices]);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 5000);
+    };
 
     const addDevice = () => {
         if (!newDevice.name.trim() || !newDevice.type.trim()) return;
@@ -563,14 +569,48 @@ function DevicesPage() {
             if (!r.ok) throw new Error('Failed to register device');
             return r.json();
         }).then(result => {
-            setFeedback({ type: 'success', message: 'Device "' + newDevice.name + '" registered successfully (ID: ' + result.id + ')' });
+            showFeedback('success', 'Device "' + newDevice.name + '" registered successfully (ID: ' + result.id + ')');
             setNewDevice({ name: '', type: '', status: 'offline' });
             loadDevices();
-            setTimeout(() => setFeedback(null), 5000);
         }).catch(err => {
-            setFeedback({ type: 'error', message: 'Failed to register device: ' + err.message });
-            setTimeout(() => setFeedback(null), 5000);
+            showFeedback('error', 'Failed to register device: ' + err.message);
         });
+    };
+
+    const startEdit = (dev) => {
+        setEditingDevice({ id: dev.id, name: dev.name, type: dev.type, status: dev.status });
+    };
+
+    const cancelEdit = () => {
+        setEditingDevice(null);
+    };
+
+    const saveEdit = () => {
+        if (!editingDevice || !editingDevice.name.trim() || !editingDevice.type.trim()) return;
+        fetch(API_BASE + '/devices/' + editingDevice.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: editingDevice.name, type: editingDevice.type, status: editingDevice.status }),
+        }).then(r => {
+            if (!r.ok) throw new Error('Failed to update device');
+            return r.json();
+        }).then(() => {
+            showFeedback('success', 'Device "' + editingDevice.name + '" updated successfully');
+            setEditingDevice(null);
+            loadDevices();
+        }).catch(err => {
+            showFeedback('error', 'Failed to update device: ' + err.message);
+        });
+    };
+
+    const deleteDevice = (id, name) => {
+        fetch(API_BASE + '/devices/' + id, { method: 'DELETE' })
+            .then(r => {
+                if (!r.ok) throw new Error('Failed to delete device');
+                showFeedback('success', 'Device "' + name + '" deleted');
+                loadDevices();
+            })
+            .catch(err => showFeedback('error', 'Failed to delete device: ' + err.message));
     };
 
     return (
@@ -621,17 +661,43 @@ function DevicesPage() {
                                 <th>Type</th>
                                 <th>Status</th>
                                 <th>Last Seen</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {devices.map(dev => (
-                                <tr key={dev.id}>
-                                    <td>{dev.id}</td>
-                                    <td>{dev.name}</td>
-                                    <td>{dev.type}</td>
-                                    <td><span className={"badge badge-" + dev.status}>{dev.status}</span></td>
-                                    <td>{dev.last_seen}</td>
-                                </tr>
+                                editingDevice && editingDevice.id === dev.id ? (
+                                    <tr key={dev.id} className="editing-row">
+                                        <td>{dev.id}</td>
+                                        <td><input className="form-input form-input-sm" value={editingDevice.name} onChange={e => setEditingDevice({...editingDevice, name: e.target.value})} /></td>
+                                        <td><input className="form-input form-input-sm" value={editingDevice.type} onChange={e => setEditingDevice({...editingDevice, type: e.target.value})} /></td>
+                                        <td>
+                                            <select className="form-select form-input-sm" value={editingDevice.status} onChange={e => setEditingDevice({...editingDevice, status: e.target.value})}>
+                                                <option value="online">Online</option>
+                                                <option value="offline">Offline</option>
+                                            </select>
+                                        </td>
+                                        <td>{dev.last_seen}</td>
+                                        <td>
+                                            <button className="btn btn-primary btn-sm" onClick={saveEdit}>Save</button>
+                                            {' '}
+                                            <button className="btn btn-sm" onClick={cancelEdit} style={{background: '#546e7a', color: 'white'}}>Cancel</button>
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    <tr key={dev.id}>
+                                        <td>{dev.id}</td>
+                                        <td>{dev.name}</td>
+                                        <td>{dev.type}</td>
+                                        <td><span className={"badge badge-" + dev.status}>{dev.status}</span></td>
+                                        <td>{dev.last_seen}</td>
+                                        <td>
+                                            <button className="btn btn-primary btn-sm" onClick={() => startEdit(dev)}>Edit</button>
+                                            {' '}
+                                            <button className="btn btn-danger btn-sm" onClick={() => deleteDevice(dev.id, dev.name)}>Delete</button>
+                                        </td>
+                                    </tr>
+                                )
                             ))}
                         </tbody>
                     </table>

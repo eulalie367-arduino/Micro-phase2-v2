@@ -289,6 +289,26 @@ body {
     flex: 1;
 }
 
+/* Feedback Messages */
+.led-feedback {
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.led-feedback-success {
+    background: #1b5e20;
+    color: #81c784;
+    border: 1px solid #2e7d32;
+}
+
+.led-feedback-error {
+    background: #4a1c1c;
+    color: #ef9a9a;
+    border: 1px solid #c62828;
+}
+
 /* Toast notifications */
 .toast {
     position: fixed;
