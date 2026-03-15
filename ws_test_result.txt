@@ -1,0 +1,6 @@
+PASS: WebSocket real-time streaming works end-to-end
+- WebSocket connection established
+- NATS message published via API
+- Message received via WebSocket in real-time
+- Keepalive ping/pong works
+- Message persisted in database

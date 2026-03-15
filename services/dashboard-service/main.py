@@ -246,6 +246,18 @@ async def create_telemetry(t: TelemetryCreate):
         conn.close()
 
 
+@app.delete("/api/telemetry")
+async def clear_telemetry():
+    """Delete all telemetry records."""
+    conn = get_connection()
+    try:
+        cursor = conn.execute("DELETE FROM telemetry")
+        conn.commit()
+        return {"deleted": True, "count": cursor.rowcount}
+    finally:
+        conn.close()
+
+
 # --- Devices CRUD ---
 
 @app.get("/api/devices")

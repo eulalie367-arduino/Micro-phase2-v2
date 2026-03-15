@@ -42,6 +42,8 @@ function DashboardPage() {
     const [health, setHealth] = useState(null);
     const [ledStatus, setLedStatus] = useState(null);
     const [ledFeedback, setLedFeedback] = useState(null);
+    const [recentTelemetry, setRecentTelemetry] = useState([]);
+    const [statsLoaded, setStatsLoaded] = useState(false);
 
     const loadStats = useCallback(() => {
         Promise.all([
@@ -57,7 +59,9 @@ function DashboardPage() {
                 devices: devs.length,
                 logs: logs.length,
             });
+            setRecentTelemetry(tel.slice(0, 5));
             setHealth(h);
+            setStatsLoaded(true);
         }).catch(err => console.error('Failed to load dashboard stats:', err));
     }, []);
 
@@ -139,6 +143,43 @@ function DashboardPage() {
                         <p style={{marginTop: '8px'}}>Database: <span className={"badge " + (health.database === 'connected' ? 'badge-online' : 'badge-offline')}>{health.database}</span></p>
                     </div>
                 ) : <p>Loading...</p>}
+            </div>
+            <div className="card">
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <h2>Recent Telemetry</h2>
+                    <a href="#telemetry" style={{color: '#4fc3f7', textDecoration: 'none', fontSize: '14px'}}>View All &rarr;</a>
+                </div>
+                {!statsLoaded ? (
+                    <p>Loading...</p>
+                ) : recentTelemetry.length === 0 ? (
+                    <div className="empty-state" data-testid="telemetry-empty-state">
+                        <p>No telemetry data received yet.</p>
+                        <p style={{marginTop: '8px', fontSize: '14px', color: '#90a4ae'}}>
+                            Telemetry messages will appear here once devices begin publishing to NATS.
+                        </p>
+                    </div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Subject</th>
+                                <th>Payload</th>
+                                <th>Source</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {recentTelemetry.map(t => (
+                                <tr key={t.id}>
+                                    <td><span className="badge badge-info">{t.subject}</span></td>
+                                    <td><code>{t.payload && t.payload.length > 60 ? t.payload.substring(0, 60) + '...' : t.payload}</code></td>
+                                    <td>{t.source}</td>
+                                    <td>{t.timestamp}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
         </div>
     );

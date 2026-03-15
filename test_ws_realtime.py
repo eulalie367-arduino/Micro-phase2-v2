@@ -10,8 +10,9 @@ async def test_websocket_streaming():
     ws_url = "ws://localhost:3000/ws/telemetry"
     api_url = "http://localhost:3000"
 
-    # Step 1: Connect to WebSocket
-    async with websockets.connect(ws_url) as ws:
+    # Step 1: Connect to WebSocket (set origin to match server)
+    headers = {"Origin": "http://localhost:3000"}
+    async with websockets.connect(ws_url, additional_headers=headers) as ws:
         # Step 2: Publish a unique telemetry message via NATS
         unique_id = "WS_REALTIME_TEST_61"
         payload = json.dumps({"value": unique_id, "source": "ws-test-agent"})
