@@ -1,5 +1,28 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Browser Navigation & Clear History (#14, #15, #49)
+
+### Completed Features
+
+**Feature #14: Browser back button works between pages** PASSING
+- Fixed nav links to use native anchor href instead of e.preventDefault() + programmatic hash set
+- Verified: Dashboard -> Log Viewer -> Commands -> Back -> Log Viewer -> Back -> Dashboard
+
+**Feature #15: Browser forward button works after back** PASSING
+- Same fix as #14 enables proper forward navigation
+- Verified: Dashboard -> Log Viewer -> Commands -> Back -> Forward -> Commands shown
+
+**Feature #49: Clear command history workflow** PASSING
+- Added Clear History button with confirm dialog on Commands page
+- DELETE /api/commands endpoint clears all records
+- Verified: Create commands, click Clear History, confirm, list empty, DB returns []
+
+### Current Status
+- 3 features completed this session
+- Committed: 691542f
+
+---
+
 ## Session: 2026-03-15 - Device CRUD Workflow via UI (Features #43, #44, #45)
 
 ### Completed Features
