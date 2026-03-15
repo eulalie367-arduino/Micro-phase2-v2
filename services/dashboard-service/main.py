@@ -70,6 +70,12 @@ class DeviceCreate(BaseModel):
     status: Optional[str] = "offline"
 
 
+class DeviceUpdate(BaseModel):
+    name: Optional[str] = None
+    type: Optional[str] = None
+    status: Optional[str] = None
+
+
 class LogCreate(BaseModel):
     level: Optional[str] = "INFO"
     message: str
@@ -243,6 +249,78 @@ async def create_device(d: DeviceCreate):
             (cursor.lastrowid,),
         ).fetchone()
         return dict(row)
+    finally:
+        conn.close()
+
+
+@app.get("/api/devices/{device_id}")
+async def get_device(device_id: int):
+    """Get a single device by ID."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT id, name, type, status, last_seen FROM devices WHERE id = ?",
+            (device_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Device not found")
+        return dict(row)
+    finally:
+        conn.close()
+
+
+@app.put("/api/devices/{device_id}")
+async def update_device(device_id: int, d: DeviceUpdate):
+    """Update a device's fields."""
+    conn = get_connection()
+    try:
+        existing = conn.execute(
+            "SELECT id FROM devices WHERE id = ?", (device_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Device not found")
+
+        updates = []
+        params = []
+        if d.name is not None:
+            updates.append("name = ?")
+            params.append(d.name)
+        if d.type is not None:
+            updates.append("type = ?")
+            params.append(d.type)
+        if d.status is not None:
+            updates.append("status = ?")
+            params.append(d.status)
+            updates.append("last_seen = CURRENT_TIMESTAMP")
+
+        if not updates:
+            raise HTTPException(status_code=400, detail="No fields to update")
+
+        params.append(device_id)
+        conn.execute(
+            f"UPDATE devices SET {', '.join(updates)} WHERE id = ?",
+            params,
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, name, type, status, last_seen FROM devices WHERE id = ?",
+            (device_id,),
+        ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/devices/{device_id}")
+async def delete_device(device_id: int):
+    """Delete a device by ID."""
+    conn = get_connection()
+    try:
+        cursor = conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+        conn.commit()
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Device not found")
+        return {"deleted": True, "id": device_id}
     finally:
         conn.close()
 
