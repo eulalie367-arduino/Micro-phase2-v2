@@ -1,0 +1,91 @@
+services:
+  nats-hub:
+    image: nats:latest
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+      - "1883:1883"
+      - "7422:7422"
+      - "8080:8080" # WebSocket
+    volumes:
+      - ./nats-hub.conf:/etc/nats/nats.conf
+      - nats_hub_data:/data
+    command: "-c /etc/nats/nats.conf"
+
+  nats-spoke:
+    image: nats:latest
+    ports:
+      - "4223:4222"
+    volumes:
+      - ./nats-spoke.conf:/etc/nats/nats.conf
+    command: "-c /etc/nats/nats.conf"
+    depends_on:
+      - nats-hub
+
+  discovery-service:
+    build:
+      context: .
+      dockerfile: services/discovery/Dockerfile
+    environment:
+      - NATS_URL=nats://nats-spoke:4222
+      - SIMULATED=true
+    depends_on:
+      - nats-spoke
+
+  system-graph:
+    build:
+      context: .
+      dockerfile: services/system-graph/Dockerfile
+    environment:
+      - NATS_URL=nats://nats-hub:4222
+    depends_on:
+      - nats-hub
+      - neo4j
+
+  # Phase 1: Auth Service (connected to Hub)
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    environment:
+      - NATS_URL=nats://nats-hub:4222
+      - JWT_SECRET=${JWT_SECRET:-changeme-in-production}
+      - JWT_TTL=3600
+    depends_on:
+      - nats-hub
+
+  # Phase 1: Provisioning Service (connected to Hub)
+  provisioning-service:
+    build:
+      context: .
+      dockerfile: services/provisioning-service/Dockerfile
+    environment:
+      - NATS_URL=nats://nats-hub:4222
+      - JWT_SECRET=${JWT_SECRET:-changeme-in-production}
+      - SPOKE_NATS_URL=nats://192.168.10.21:4222
+      - REPORT_INTERVAL=10
+    depends_on:
+      - nats-hub
+
+  neo4j:
+    image: neo4j:latest
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/password
+    volumes:
+      - neo4j_data:/data
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: services/dashboard/Dockerfile
+    ports:
+      - "5173:5173"
+    depends_on:
+      - nats-hub
+
+volumes:
+  nats_hub_data:
+  neo4j_data:

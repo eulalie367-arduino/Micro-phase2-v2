@@ -1,0 +1,39 @@
+# Status badge: ![Unit Tests](https://github.com/USERNAME/REPO/actions/workflows/unit-tests.yml/badge.svg)
+
+name: Unit Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  unit-tests:
+    name: Run unit tests (no Docker)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+
+      - name: Run unit tests
+        env:
+          JWT_SECRET: ci-test-secret-key
+        run: |
+          pytest tests/test_auth_service.py tests/test_provisioning_service.py -v --tb=short
+
+      - name: Annotate failures
+        if: failure()
+        run: |
+          echo "::error::Unit tests failed — see logs above"

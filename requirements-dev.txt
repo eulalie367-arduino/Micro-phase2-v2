@@ -1,0 +1,26 @@
+# Testing framework
+pytest>=7.0.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.0.0
+
+# Core dependencies (used across services)
+nats-py>=2.0.0
+cryptography>=41.0.0
+PyJWT>=2.8.0
+
+# Service-specific dependencies
+neo4j>=5.0.0
+pyserial>=3.5
+pyusb>=1.2.1
+watchdog>=3.0.0
+
+# Code quality tools
+flake8>=6.0.0
+black>=23.0.0
+bandit>=1.7.0
+safety>=2.3.0
+pre-commit>=3.7.0
+
+# AI/ML libraries (for benchmark tests)
+anthropic>=0.40.0
+google-generativeai>=0.8.0

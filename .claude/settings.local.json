@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find:*)",
+      "Bash(git add:*)",
+      "Bash(git push:*)",
+      "Bash(git checkout:*)",
+      "Bash(git branch:*)",
+      "Bash(docker compose:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(git merge:*)",
+      "WebSearch",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(kill:*)",
+      "WebFetch(domain:docs.nats.io)",
+      "WebFetch(domain:docs.ray.io)",
+      "Bash(git worktree:*)",
+      "Bash(rm:*)",
+      "Bash(pip3 install:*)"
+    ]
+  }
+}

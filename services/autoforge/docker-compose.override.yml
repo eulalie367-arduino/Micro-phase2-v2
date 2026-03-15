@@ -1,0 +1,35 @@
+version: "3.8"
+
+# Extend the main docker-compose.yml with the AutoForge service.
+# To use, run from the Micro/ directory:
+#   docker-compose -f docker-compose.yml -f services/autoforge/docker-compose.override.yml up
+
+services:
+  autoforge-orchestrator:
+    build:
+      context: ../..          # Micro/ root (same as other services)
+      dockerfile: services/autoforge/Dockerfile
+    environment:
+      - NATS_URL=nats://nats-hub:4222
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=password
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      - nats-hub
+      - neo4j
+    restart: unless-stopped
+
+  autoforge-worker:
+    build:
+      context: ../..
+      dockerfile: services/autoforge/Dockerfile
+    command: ["python", "-m", "services.autoforge.worker"]
+    environment:
+      - NATS_URL=nats://nats-hub:4222
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      - nats-hub
+      - autoforge-orchestrator
+    restart: unless-stopped
+    # Scale workers: docker-compose ... up --scale autoforge-worker=4

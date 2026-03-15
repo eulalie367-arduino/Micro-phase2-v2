@@ -1,0 +1,62 @@
+name: Test PR
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+
+jobs:
+  test:
+    name: Run test suite
+    runs-on: ubuntu-latest
+
+    services:
+      nats:
+        image: nats:latest
+        ports:
+          - 4222:4222
+          - 8222:8222
+        options: >-
+          --health-cmd "wget -q --spider http://localhost:8222/healthz || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install \
+            pytest \
+            pytest-asyncio \
+            nats-py \
+            cryptography \
+            PyJWT \
+            watchdog
+
+      - name: Run tests
+        env:
+          JWT_SECRET: ci-test-secret
+          NATS_URL: nats://localhost:4222
+          SIMULATED: "true"
+        run: |
+          python -m pytest tests/ \
+            --ignore=tests/benchmark \
+            -v \
+            --tb=short \
+            --no-header \
+            -q
+
+      - name: Annotate failures
+        if: failure()
+        run: |
+          echo "::error::Test suite failed — see logs above"

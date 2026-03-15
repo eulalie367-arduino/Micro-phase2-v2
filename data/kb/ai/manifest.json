@@ -1,0 +1,13 @@
+{
+  "entries": {
+    "container_orchestration": "90c6458d070aa33ac5c5c0dc78677ef2d6a2bf7f07d4614b98d70bbd46c2f30d",
+    "fleet_management": "e99eeca60acda9c02f098eda88c9063d4bf24342900de61a8763b18da248e9a8",
+    "graph_databases": "d9b210da2064ebb7357bda803e177eea2ff031b4c59421cd1f7884e04e9b111e",
+    "hardware_security": "beae14eca5f435de3261d92ec52dc2cd54fa009b5e6491c06a4d2f3600a5c63f",
+    "inference": "78e82d3c0022806c3896637420c76e33ed65cb1e411b997292b7a1d945f442e4",
+    "messaging": "83db052b23436723a00a9d3eed8bc7215b67ef9bd788bdd9a1c2975d497735c4",
+    "reinforcement_learning": "7ce8692b5702eb378d36a60cd2db4e4c556ddc23b7e8671c03d9cd95331549ec",
+    "service_mesh": "d3d4962b9c29c5ad2af4b00ca368c4830e0437739add30e1ebaf3dd51ce8e6c1"
+  },
+  "hash": "748dca331be1d698ab0c6a45612ecfd5e400dd0cc7738bd52dd73b440c86d63f"
+}

@@ -1,0 +1,4 @@
+# Bandit security scanner configuration
+# Scoped to services/ directory only (excluded from tests/benchmark which uses API keys)
+skips:
+  - B101  # assert_used - acceptable in service code

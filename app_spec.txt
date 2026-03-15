@@ -1,0 +1,63 @@
+<project_specification>
+  <project_name>Micro-Phase2-v2</project_name>
+  <overview>
+    Phase 2: Web Interface &amp; Basic Control. This phase focuses on creating a centralized web dashboard
+    on the Orange Pi to monitor NATS messages and send control commands to ESP32 nodes.
+  </overview>
+  <technology_stack>
+    <frontend>
+      <framework>React</framework>
+      <styling>Vanilla CSS</styling>
+    </frontend>
+    <backend>
+      <framework>FastAPI</framework>
+      <messaging>NATS</messaging>
+    </backend>
+  </technology_stack>
+  <core_features>
+    <monitoring>
+      - Subscribe to NATS subjects (e.g., "telemetry.*") and display real-time updates.
+      - Log viewer for system-wide NATS messages.
+    </monitoring>
+    <control>
+      - Dashboard buttons to publish control commands to NATS (e.g., "command.led_on").
+      - Input field to send custom NATS payloads for testing.
+    </control>
+    <firmware_update>
+      - ESP32 firmware should handle received NATS/MQTT commands to toggle hardware states.
+    </firmware_update>
+  </core_features>
+  <implementation_steps>
+    <step number="1">
+      <title>Backend Dashboard Service</title>
+      <tasks>
+        - Initialize a FastAPI service in 'services/dashboard-service'.
+        - Implement NATS subscription logic for a generic telemetry subject.
+        - Create a WebSocket or Server-Sent Events endpoint to stream NATS messages to the frontend.
+      </tasks>
+    </step>
+    <step number="2">
+      <title>Control API</title>
+      <tasks>
+        - Implement a POST endpoint '/api/command' that publishes to a NATS subject.
+        - Validate command payloads against a basic schema.
+      </tasks>
+    </step>
+    <step number="3">
+      <title>Frontend Dashboard UI</title>
+      <tasks>
+        - Build a React-based single page application.
+        - Display a list of incoming telemetry messages from the backend stream.
+        - Add a "Toggle LED" button that calls the backend control API.
+      </tasks>
+    </step>
+    <step number="4">
+      <title>ESP32 Firmware Logic</title>
+      <tasks>
+        - Update operational firmware to subscribe to 'command.led' subject.
+        - Parse the received command (e.g., ON/OFF) and toggle a GPIO pin.
+        - Publish an acknowledgment message back to 'telemetry.status'.
+      </tasks>
+    </step>
+  </implementation_steps>
+</project_specification>

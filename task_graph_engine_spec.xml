@@ -1,0 +1,123 @@
+<project_specification>
+  <name>Task Graph Engine</name>
+  <overview>
+    A general-purpose task graph engine for Project Acropolis that manages directed acyclic graphs (DAGs)
+    of tasks with dependency resolution, parallel execution, retry logic, and progress tracking.
+    Built on NATS for distributed task dispatch and Neo4j for persistent graph storage.
+    Supports multiple execution strategies: topological, priority-weighted, and resource-constrained.
+    Integrates with the existing Acropolis services (auth, provisioning, discovery) and can orchestrate
+    CI pipelines, device provisioning workflows, inference pipelines, and RL training loops.
+  </overview>
+
+  <tech_stack>
+    <backend>Python 3.11, asyncio</backend>
+    <messaging>NATS JetStream (nats-py)</messaging>
+    <database>Neo4j 5.x (graph storage for task DAGs)</database>
+    <models>Pydantic v2 for data validation</models>
+    <cli>Click for command-line interface</cli>
+    <testing>pytest, pytest-asyncio</testing>
+  </tech_stack>
+
+  <features>
+    <category name="Core Graph">
+      <feature>Task node CRUD — create, read, update, delete task nodes in Neo4j with id, name, status, priority, metadata, timeout, retry_count, max_retries</feature>
+      <feature>Dependency edge management — add/remove DEPENDS_ON relationships between tasks with cycle detection</feature>
+      <feature>DAG validation — verify graph is acyclic, all dependencies exist, no orphan edges</feature>
+      <feature>Topological sort — compute execution order respecting all dependency constraints</feature>
+      <feature>Ready task resolver — return all tasks whose dependencies are complete (fan-out detection)</feature>
+      <feature>Subgraph extraction — extract a subtree rooted at a given task for isolated execution</feature>
+      <feature>Graph serialization — export/import full DAG as JSON for portability and versioning</feature>
+    </category>
+
+    <category name="Execution Engine">
+      <feature>Task dispatcher — publish ready tasks to NATS subject task.execute with WorkItem payload</feature>
+      <feature>Result collector — subscribe to task.results, update task status in Neo4j, unblock dependents</feature>
+      <feature>Parallel executor — dispatch all independent tasks simultaneously, respect max_concurrency limit</feature>
+      <feature>Retry handler — re-dispatch failed tasks up to max_retries with exponential backoff</feature>
+      <feature>Timeout enforcer — mark tasks as timed_out if no result received within task.timeout seconds</feature>
+      <feature>Cancellation propagation — when a task fails with fail_fast=true, cancel all downstream dependents</feature>
+      <feature>Execution context — pass shared context dict through the DAG, each task can read/write to it</feature>
+    </category>
+
+    <category name="Scheduling">
+      <feature>Priority scheduler — dispatch higher-priority tasks first when multiple tasks are ready</feature>
+      <feature>Resource-constrained scheduler — tasks declare resource requirements (gpu, memory), scheduler respects capacity</feature>
+      <feature>Cron trigger — schedule DAG execution on a cron expression, store last_run and next_run</feature>
+    </category>
+
+    <category name="Observability">
+      <feature>Progress tracker — publish DAG execution progress to NATS subject task.progress every 5 seconds</feature>
+      <feature>Execution log — record start_time, end_time, duration, status, error for every task execution</feature>
+      <feature>Critical path analysis — compute the longest dependency chain to estimate minimum completion time</feature>
+      <feature>Live DAG status — query current status of all tasks in a DAG with completion percentage</feature>
+    </category>
+
+    <category name="Workflow Templates">
+      <feature>CI pipeline template — lint → unit-test → integration-test → docker-build → deploy, with fan-out on test stages</feature>
+      <feature>Device provisioning template — discover → authenticate → provision → configure → verify, per-device parallel</feature>
+      <feature>Inference pipeline template — ingest → preprocess → inference(coral) + inference(jetson) → aggregate → publish</feature>
+    </category>
+
+    <category name="Integration">
+      <feature>Worktree test runner — create a task per git worktree, run pytest in each, aggregate results</feature>
+      <feature>GitHub Actions bridge — generate .github/workflows YAML from a DAG definition</feature>
+      <feature>NATS JetStream persistence — store completed DAG results in a JetStream stream for replay</feature>
+    </category>
+  </features>
+
+  <db_schema>
+    <table name="Task (Neo4j Node)">
+      <column>id: STRING (unique)</column>
+      <column>dag_id: STRING</column>
+      <column>name: STRING</column>
+      <column>status: ENUM (pending, queued, running, completed, failed, timed_out, cancelled, skipped)</column>
+      <column>priority: INTEGER (0=highest)</column>
+      <column>timeout: INTEGER (seconds, default 300)</column>
+      <column>retry_count: INTEGER (default 0)</column>
+      <column>max_retries: INTEGER (default 0)</column>
+      <column>resource_requirements: JSON</column>
+      <column>metadata: JSON</column>
+      <column>start_time: DATETIME</column>
+      <column>end_time: DATETIME</column>
+      <column>error: STRING</column>
+      <column>context: JSON (shared execution context)</column>
+    </table>
+    <table name="DEPENDS_ON (Neo4j Relationship)">
+      <column>source: Task.id</column>
+      <column>target: Task.id</column>
+    </table>
+    <table name="DAG (Neo4j Node)">
+      <column>id: STRING (unique)</column>
+      <column>name: STRING</column>
+      <column>status: ENUM (pending, running, completed, failed, cancelled)</column>
+      <column>created_at: DATETIME</column>
+      <column>started_at: DATETIME</column>
+      <column>completed_at: DATETIME</column>
+      <column>max_concurrency: INTEGER (default 0 = unlimited)</column>
+      <column>fail_fast: BOOLEAN (default true)</column>
+    </table>
+  </db_schema>
+
+  <api_endpoints>
+    <endpoint>NATS SUB task.execute — worker receives WorkItem</endpoint>
+    <endpoint>NATS PUB task.results — worker publishes TaskResult</endpoint>
+    <endpoint>NATS PUB task.progress — engine publishes DAG progress</endpoint>
+    <endpoint>NATS PUB task.logs — engine publishes execution logs</endpoint>
+    <endpoint>CLI: taskgraph create &lt;spec.json&gt; — create DAG from JSON</endpoint>
+    <endpoint>CLI: taskgraph run &lt;dag_id&gt; — execute a DAG</endpoint>
+    <endpoint>CLI: taskgraph status &lt;dag_id&gt; — show DAG progress</endpoint>
+    <endpoint>CLI: taskgraph export &lt;dag_id&gt; — export DAG as JSON</endpoint>
+    <endpoint>CLI: taskgraph template &lt;name&gt; — generate DAG from built-in template</endpoint>
+  </api_endpoints>
+
+  <success_criteria>
+    <criterion>All DAG operations complete in under 100ms for graphs with 1000 tasks</criterion>
+    <criterion>Cycle detection prevents invalid dependency creation</criterion>
+    <criterion>Failed tasks retry with exponential backoff up to max_retries</criterion>
+    <criterion>Timed-out tasks are detected and marked within 2x timeout window</criterion>
+    <criterion>Cancellation propagates to all downstream tasks within 1 second</criterion>
+    <criterion>Progress updates publish at 5-second intervals during execution</criterion>
+    <criterion>Full DAG can be exported and re-imported without data loss</criterion>
+    <criterion>Worktree test runner executes pytest across all git worktrees and reports aggregated results</criterion>
+  </success_criteria>
+</project_specification>

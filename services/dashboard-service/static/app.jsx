@@ -41,8 +41,10 @@ function Navbar({ currentPage, onNavigate }) {
 function DashboardPage() {
     const [stats, setStats] = useState({ commands: 0, telemetry: 0, devices: 0, logs: 0 });
     const [health, setHealth] = useState(null);
+    const [ledStatus, setLedStatus] = useState(null);
+    const [ledFeedback, setLedFeedback] = useState(null);
 
-    useEffect(() => {
+    const loadStats = useCallback(() => {
         Promise.all([
             fetch(API_BASE + '/commands').then(r => r.json()),
             fetch(API_BASE + '/telemetry').then(r => r.json()),
@@ -59,6 +61,34 @@ function DashboardPage() {
             setHealth(h);
         }).catch(err => console.error('Failed to load dashboard stats:', err));
     }, []);
+
+    useEffect(() => { loadStats(); }, [loadStats]);
+
+    const toggleLED = () => {
+        const newState = ledStatus === 'on' ? 'off' : 'on';
+        const payload = JSON.stringify({ state: newState });
+        setLedFeedback(null);
+        fetch(API_BASE + '/commands', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subject: 'command.led', payload: payload }),
+        })
+        .then(r => {
+            if (!r.ok) throw new Error('Failed to send LED command');
+            return r.json();
+        })
+        .then(result => {
+            setLedStatus(newState);
+            setLedFeedback({ type: 'success', message: 'LED command sent successfully (ID: ' + result.id + ')' });
+            loadStats();
+            setTimeout(() => setLedFeedback(null), 4000);
+        })
+        .catch(err => {
+            console.error('LED toggle error:', err);
+            setLedFeedback({ type: 'error', message: 'Failed to send LED command: ' + err.message });
+            setTimeout(() => setLedFeedback(null), 4000);
+        });
+    };
 
     return (
         <div className="main-content">
@@ -83,6 +113,24 @@ function DashboardPage() {
                     <div className="stat-value">{stats.logs}</div>
                     <div className="stat-label">Log Entries</div>
                 </div>
+            </div>
+            <div className="card">
+                <h2>Quick Controls</h2>
+                <div style={{display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap'}}>
+                    <button className="btn btn-primary" id="toggle-led-btn" onClick={toggleLED}>
+                        Toggle LED {ledStatus === 'on' ? 'OFF' : 'ON'}
+                    </button>
+                    {ledStatus && (
+                        <span className={"badge " + (ledStatus === 'on' ? 'badge-online' : 'badge-offline')}>
+                            LED: {ledStatus.toUpperCase()}
+                        </span>
+                    )}
+                </div>
+                {ledFeedback && (
+                    <div className={"led-feedback led-feedback-" + ledFeedback.type} style={{marginTop: '12px'}}>
+                        {ledFeedback.message}
+                    </div>
+                )}
             </div>
             <div className="card">
                 <h2>System Health</h2>
@@ -497,6 +545,7 @@ function CommandsPage() {
 function DevicesPage() {
     const [devices, setDevices] = useState([]);
     const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
+    const [feedback, setFeedback] = useState(null);
 
     const loadDevices = useCallback(() => {
         fetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
@@ -506,14 +555,23 @@ function DevicesPage() {
 
     const addDevice = () => {
         if (!newDevice.name.trim() || !newDevice.type.trim()) return;
+        setFeedback(null);
         fetch(API_BASE + '/devices', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newDevice),
-        }).then(r => r.json()).then(() => {
+        }).then(r => {
+            if (!r.ok) throw new Error('Failed to register device');
+            return r.json();
+        }).then(result => {
+            setFeedback({ type: 'success', message: 'Device "' + newDevice.name + '" registered successfully (ID: ' + result.id + ')' });
             setNewDevice({ name: '', type: '', status: 'offline' });
             loadDevices();
-        }).catch(console.error);
+            setTimeout(() => setFeedback(null), 5000);
+        }).catch(err => {
+            setFeedback({ type: 'error', message: 'Failed to register device: ' + err.message });
+            setTimeout(() => setFeedback(null), 5000);
+        });
     };
 
     return (
@@ -545,6 +603,11 @@ function DevicesPage() {
                         <button className="btn btn-primary" onClick={addDevice}>Add</button>
                     </div>
                 </div>
+                {feedback && (
+                    <div className={"led-feedback led-feedback-" + feedback.type} style={{marginTop: '12px'}} data-testid="device-feedback">
+                        {feedback.message}
+                    </div>
+                )}
             </div>
             <div className="card">
                 <h2>Device List ({devices.length})</h2>
@@ -604,16 +667,36 @@ function NotFoundPage({ pageName }) {
 // --- App Root ---
 const VALID_PAGES = ['dashboard', 'telemetry', 'log-viewer', 'commands', 'devices'];
 
+// Map URL paths to page IDs for direct URL access (e.g., /logs -> log-viewer)
+const PATH_TO_PAGE = {
+    '/': 'dashboard',
+    '/dashboard': 'dashboard',
+    '/telemetry': 'telemetry',
+    '/logs': 'log-viewer',
+    '/log-viewer': 'log-viewer',
+    '/commands': 'commands',
+    '/devices': 'devices',
+};
+
 function App() {
-    const getPageFromHash = () => {
-        const hash = window.location.hash.replace('#', '') || 'dashboard';
-        return hash;
+    const getPageFromUrl = () => {
+        // First check hash (takes priority for SPA navigation)
+        const hash = window.location.hash.replace('#', '');
+        if (hash) return hash;
+        // Then check pathname for direct URL access
+        const path = window.location.pathname;
+        if (path && path !== '/' && PATH_TO_PAGE[path]) {
+            // Set hash to match so subsequent navigation works correctly
+            window.location.hash = PATH_TO_PAGE[path];
+            return PATH_TO_PAGE[path];
+        }
+        return 'dashboard';
     };
 
-    const [currentPage, setCurrentPage] = useState(getPageFromHash);
+    const [currentPage, setCurrentPage] = useState(getPageFromUrl);
 
     useEffect(() => {
-        const handleHashChange = () => setCurrentPage(getPageFromHash());
+        const handleHashChange = () => setCurrentPage(getPageFromUrl());
         window.addEventListener('hashchange', handleHashChange);
         return () => window.removeEventListener('hashchange', handleHashChange);
     }, []);
