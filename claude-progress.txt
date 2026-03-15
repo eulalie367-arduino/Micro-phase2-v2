@@ -1,5 +1,34 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - LED Toggle E2E, Back Button, Command Status (Features #41, #73, #67)
+
+### Completed Features
+
+**Feature #41: Send LED toggle command end-to-end** ✅ PASSING
+- Toggle LED button on Dashboard posts to /api/commands with subject command.led
+- Success feedback shown: "LED command sent successfully (ID: X)"
+- LED status badge updates (ON/OFF), button text toggles
+- Command appears in Command History with correct subject and payload
+- DB persistence verified via API, zero console errors
+
+**Feature #73: Back button after submit returns to list** ✅ PASSING
+- Navigated Dashboard → Commands, submitted a new command
+- Browser back returned to Dashboard (previous page in history)
+- Forward returned to Commands with command list intact
+- No duplicate submission - test command appeared exactly once
+
+**Feature #67: Command status updated after NATS publish** ✅ PASSING
+- NATS-connected commands now get status "sent" (not just "pending")
+- create_command endpoint publishes to NATS, updates status on success
+- Verified: command.led commands show "sent" status in UI and DB
+- Old commands without NATS publish retain "pending" status
+- badge-sent CSS style displays green indicator
+
+### Current Status
+- 3 features completed this session (#41, #73, #67)
+- All verified via browser automation with zero console errors
+- Server running on port 3002 with updated NATS status logic
+
 ## Session: 2026-03-15 - Logo Nav, Page Titles, Valid Links (Features #12, #17, #18)
 
 ### Completed Features
