@@ -1,5 +1,37 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Frontend Verification & 404 Page
+
+### Completed Features
+
+**Feature #6: App loads without JavaScript errors** ✅ PASSING
+- Added favicon.ico to eliminate 404 console error
+- Added /favicon.ico route to FastAPI
+- Verified React frontend loads with 0 JS errors
+- All static assets (styles.css, app.jsx, favicon.ico) return 200
+- Page renders: navbar, stats cards, system health
+
+**Feature #72: Multi-tab support without data corruption** ✅ PASSING
+- Created command TAB_A_CREATED_72 in Tab A
+- Refreshed Tab B, verified command visible
+- Created TAB_B_CREATED_72 in Tab B
+- Refreshed Tab A, both commands visible
+- SQLite database ensures data consistency across tabs
+
+**Feature #16: 404 page for unknown routes** ✅ PASSING
+- Added NotFoundPage component to React SPA
+- Hash-based routing: unknown #routes show 404 page
+- 404 page shows route name, "Return to Dashboard" link
+- Navigation bar remains visible on 404 page
+- Added SPA catch-all route to serve index.html for non-API paths
+- Updated App component to use hashchange listener for proper routing
+
+### Current Status
+- Features #6, #72, #16 completed and verified via browser automation
+- All changes committed
+
+---
+
 ## Session: 2026-03-15 - NATS Telemetry Integration & Telemetry UI
 
 ### Completed Features
