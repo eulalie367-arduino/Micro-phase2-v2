@@ -97,9 +97,66 @@ function DashboardPage() {
     );
 }
 
+// --- Telemetry Detail Modal ---
+function TelemetryDetailModal({ entry, onClose }) {
+    if (!entry) return null;
+
+    // Try to pretty-print JSON payload
+    let formattedPayload = entry.payload;
+    try {
+        formattedPayload = JSON.stringify(JSON.parse(entry.payload), null, 2);
+    } catch (e) {
+        // Not JSON, use raw string
+    }
+
+    // Close on overlay click
+    const handleOverlayClick = (e) => {
+        if (e.target === e.currentTarget) onClose();
+    };
+
+    // Close on Escape key
+    useEffect(() => {
+        const handleKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, [onClose]);
+
+    return (
+        <div className="modal-overlay" onClick={handleOverlayClick}>
+            <div className="modal" role="dialog" aria-label="Telemetry Detail">
+                <div className="modal-header">
+                    <h2>Telemetry Detail #{entry.id}</h2>
+                    <button className="modal-close" onClick={onClose} aria-label="Close">&times;</button>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Subject</div>
+                    <div className="detail-value">
+                        <span className="badge badge-info">{entry.subject}</span>
+                    </div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Payload</div>
+                    <div className="detail-value">
+                        <code>{formattedPayload}</code>
+                    </div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Source</div>
+                    <div className="detail-value">{entry.source}</div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Timestamp</div>
+                    <div className="detail-value">{entry.timestamp}</div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // --- Telemetry Page ---
 function TelemetryPage() {
     const [telemetry, setTelemetry] = useState([]);
+    const [selectedEntry, setSelectedEntry] = useState(null);
 
     const loadTelemetry = useCallback(() => {
         fetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
@@ -139,7 +196,7 @@ function TelemetryPage() {
                         </thead>
                         <tbody>
                             {telemetry.map(t => (
-                                <tr key={t.id}>
+                                <tr key={t.id} className="clickable" onClick={() => setSelectedEntry(t)} title="Click to view details">
                                     <td>{t.id}</td>
                                     <td><span className="badge badge-info">{t.subject}</span></td>
                                     <td><code>{t.payload}</code></td>
@@ -151,6 +208,9 @@ function TelemetryPage() {
                     </table>
                 )}
             </div>
+            {selectedEntry && (
+                <TelemetryDetailModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
+            )}
         </div>
     );
 }

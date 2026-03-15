@@ -359,6 +359,14 @@ async def create_log(log: LogCreate):
         conn.close()
 
 
+# --- SPA Catch-All (must be last) ---
+
+@app.get("/{full_path:path}")
+async def spa_catch_all(full_path: str):
+    """Serve the React SPA for any non-API route (SPA routing support)."""
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=3000)
