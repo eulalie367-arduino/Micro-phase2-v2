@@ -5,7 +5,7 @@ const { useState, useEffect, useCallback } = React;
 const API_BASE = '/api';
 
 // --- Navigation Bar ---
-function Navbar({ currentPage, onNavigate }) {
+function Navbar({ currentPage }) {
     const links = [
         { id: 'dashboard', label: 'Dashboard', icon: '\u25A3' },
         { id: 'telemetry', label: 'Telemetry', icon: '\u25A3' },
@@ -16,7 +16,7 @@ function Navbar({ currentPage, onNavigate }) {
 
     return (
         <nav className="navbar">
-            <a href="#" className="navbar-brand" onClick={(e) => { e.preventDefault(); onNavigate('dashboard'); }}>
+            <a href="#dashboard" className="navbar-brand" data-nav="dashboard">
                 Acropolis
             </a>
             <ul className="navbar-links">
@@ -25,7 +25,6 @@ function Navbar({ currentPage, onNavigate }) {
                         <a
                             href={'#' + link.id}
                             className={currentPage === link.id ? 'active' : ''}
-                            onClick={(e) => { e.preventDefault(); onNavigate(link.id); }}
                             data-nav={link.id}
                         >
                             {link.label}
@@ -678,6 +677,15 @@ const PATH_TO_PAGE = {
     '/devices': 'devices',
 };
 
+// Page title mapping
+const PAGE_TITLES = {
+    'dashboard': 'Dashboard - Acropolis',
+    'telemetry': 'Telemetry - Acropolis',
+    'log-viewer': 'Log Viewer - Acropolis',
+    'commands': 'Commands - Acropolis',
+    'devices': 'Devices - Acropolis',
+};
+
 function App() {
     const getPageFromUrl = () => {
         // First check hash (takes priority for SPA navigation)
@@ -694,6 +702,11 @@ function App() {
     };
 
     const [currentPage, setCurrentPage] = useState(getPageFromUrl);
+
+    // Update document title when page changes
+    useEffect(() => {
+        document.title = PAGE_TITLES[currentPage] || (currentPage + ' - Acropolis');
+    }, [currentPage]);
 
     useEffect(() => {
         const handleHashChange = () => setCurrentPage(getPageFromUrl());
@@ -714,7 +727,7 @@ function App() {
 
     return (
         <div>
-            <Navbar currentPage={currentPage} onNavigate={(page) => { window.location.hash = page; }} />
+            <Navbar currentPage={currentPage} />
             {renderPage()}
         </div>
     );
