@@ -30,7 +30,7 @@ app = FastAPI(title="Acropolis Dashboard API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -182,6 +182,18 @@ async def create_command(cmd: CommandCreate):
             (command_id,),
         ).fetchone()
         return dict(row)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/commands")
+async def clear_commands():
+    """Delete all commands."""
+    conn = get_connection()
+    try:
+        cursor = conn.execute("DELETE FROM commands")
+        conn.commit()
+        return {"deleted": True, "count": cursor.rowcount}
     finally:
         conn.close()
 
