@@ -1,5 +1,34 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Footer, SPA Nav, Real DB Records (#19, #20, #24)
+
+### Completed Features
+
+**Feature #19: Footer displays correctly** ✅ PASSING
+- Added Footer component with Acropolis brand logo, tagline, nav links, copyright, GitHub link, version
+- Added footer CSS styles (dark theme matching navbar, hover effects)
+- Added app-wrapper/app-body layout for proper footer positioning
+- All footer links functional (Dashboard, Telemetry, Commands, Devices, Log Viewer)
+- Zero JS console errors
+
+**Feature #20: SPA navigation without full page reload** ✅ PASSING
+- Verified React hash-based routing handles page transitions client-side
+- Clicked nav links: URL changes via hash (#dashboard → #commands → #telemetry)
+- No full page reload, no white flash - content swaps via React state
+- Zero JS console errors
+
+**Feature #24: Command list shows real database records** ✅ PASSING
+- Created command via API with VERIFY_REAL_CMD_99, verified in Commands page UI
+- Deleted via API, navigated away and back - command removed from list
+- No mock data patterns found in codebase (grep scan clean)
+- All data from real SQLite database
+
+### Current Status
+- 3 features completed this session (#19, #20, #24)
+- ~41/83 features passing (~49%)
+
+---
+
 ## Session: 2026-03-15 - Device List, Test Data, Empty State (#26, #29, #30)
 
 ### Completed Features
