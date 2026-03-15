@@ -1,5 +1,34 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Device CRUD & Payload Verification (Features #35, #38, #39)
+
+### Completed Features
+
+**Feature #35: Command payload stored exactly as entered** ✅ PASSING
+- Tested complex nested JSON with special chars, unicode, arrays, nulls, booleans
+- POST and GET return identical payload strings with no truncation or modification
+- Verified via API (exact string match) and browser UI (Commands page)
+
+**Feature #38: Device status updates persist in database** ✅ PASSING
+- Added PUT /api/devices/{id} endpoint with DeviceUpdate model
+- Added GET /api/devices/{id} for single device retrieval
+- Added DELETE /api/devices/{id} for device removal
+- Created device online, updated to offline via PUT, verified offline in DB and UI
+- Status badge correctly shows red "offline" in browser
+
+**Feature #39: Multiple devices with different types stored correctly** ✅ PASSING
+- Created ESP32, Coral, and OrangePi devices via API
+- All 3 types persisted correctly with correct names, types, and statuses
+- Verified via GET /api/devices and browser Devices page
+
+### Implementation Details
+- Added DeviceUpdate Pydantic model (optional name, type, status fields)
+- PUT endpoint updates only provided fields, auto-updates last_seen on status change
+- Server running on port 3001 (port 3000 occupied by previous session's server)
+- Zero console errors in browser
+
+---
+
 ## Session: 2026-03-15 - Frontend Verification & 404 Page
 
 ### Completed Features
