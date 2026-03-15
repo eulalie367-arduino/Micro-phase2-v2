@@ -4,7 +4,7 @@ import logging
 import json
 from datetime import datetime
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -12,7 +12,10 @@ from pydantic import BaseModel
 from typing import Optional
 
 from database import init_db, get_connection, check_connection
-from nats_client import connect_nats, disconnect_nats, publish_message, is_connected
+from nats_client import (
+    connect_nats, disconnect_nats, publish_message, is_connected,
+    register_ws_client, unregister_ws_client,
+)
 
 # Configure logging
 logging.basicConfig(
@@ -357,6 +360,49 @@ async def create_log(log: LogCreate):
         return dict(row)
     finally:
         conn.close()
+
+
+@app.get("/api/nats-messages")
+async def list_nats_messages():
+    """List all NATS messages (combined from commands and telemetry)."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT 'command' AS type, subject, payload, status AS source, created_at AS timestamp
+            FROM commands
+            UNION ALL
+            SELECT 'telemetry' AS type, subject, payload, source, timestamp
+            FROM telemetry
+            ORDER BY timestamp DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# --- WebSocket for real-time telemetry ---
+
+@app.websocket("/ws/telemetry")
+async def websocket_telemetry(websocket: WebSocket):
+    """WebSocket endpoint for real-time telemetry streaming."""
+    await websocket.accept()
+    register_ws_client(websocket)
+    logger.info("WebSocket telemetry client connected")
+    try:
+        while True:
+            # Keep the connection alive; read any client pings/messages
+            data = await websocket.receive_text()
+            # Echo back ping as pong for keepalive
+            if data == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        logger.info("WebSocket telemetry client disconnected")
+    except Exception as e:
+        logger.warning("WebSocket error: %s", e)
+    finally:
+        unregister_ws_client(websocket)
 
 
 # --- SPA Catch-All (must be last) ---
