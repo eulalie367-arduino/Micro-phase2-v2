@@ -482,6 +482,14 @@ function CommandsPage() {
             .catch(console.error);
     };
 
+    const clearHistory = () => {
+        if (!window.confirm('Are you sure you want to clear all command history? This cannot be undone.')) return;
+        fetch(API_BASE + '/commands', { method: 'DELETE' })
+            .then(r => r.json())
+            .then(() => loadCommands())
+            .catch(console.error);
+    };
+
     return (
         <div className="main-content">
             <div className="page-header">
@@ -506,7 +514,12 @@ function CommandsPage() {
                 </div>
             </div>
             <div className="card">
-                <h2>Command History ({commands.length})</h2>
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <h2>Command History ({commands.length})</h2>
+                    {commands.length > 0 && (
+                        <button className="btn btn-danger btn-sm" onClick={clearHistory}>Clear History</button>
+                    )}
+                </div>
                 {commands.length === 0 ? (
                     <div className="empty-state"><p>No commands sent yet</p></div>
                 ) : (
@@ -604,6 +617,7 @@ function DevicesPage() {
     };
 
     const deleteDevice = (id, name) => {
+        if (!window.confirm('Are you sure you want to delete device "' + name + '"?')) return;
         fetch(API_BASE + '/devices/' + id, { method: 'DELETE' })
             .then(r => {
                 if (!r.ok) throw new Error('Failed to delete device');
