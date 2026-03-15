@@ -3,12 +3,16 @@
 import logging
 import json
 from datetime import datetime
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional
 
 from database import init_db, get_connection, check_connection
+from nats_client import connect_nats, disconnect_nats, publish_message, is_connected
 
 # Configure logging
 logging.basicConfig(
@@ -27,6 +31,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# --- Static files ---
+STATIC_DIR = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/")
+async def index():
+    """Serve the React SPA."""
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
+@app.get("/favicon.ico")
+async def favicon():
+    """Serve favicon."""
+    return FileResponse(str(STATIC_DIR / "favicon.ico"))
 
 
 # --- Pydantic Models ---
@@ -65,18 +86,49 @@ async def startup():
     else:
         logger.error("Failed to establish database connection")
 
+    # Connect to NATS for telemetry subscription
+    nats_ok = await connect_nats()
+    if nats_ok:
+        logger.info("NATS telemetry subscription active")
+    else:
+        logger.warning("NATS not available - telemetry subscription inactive")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    logger.info("Shutting down NATS connection...")
+    await disconnect_nats()
+
 
 # --- Health ---
 
 @app.get("/api/health")
 async def health():
-    """Health check endpoint with database status."""
+    """Health check endpoint with database and NATS status."""
     db_connected = check_connection()
+    nats_connected = is_connected()
     return {
         "status": "ok" if db_connected else "degraded",
         "database": "connected" if db_connected else "disconnected",
+        "nats": "connected" if nats_connected else "disconnected",
         "timestamp": datetime.utcnow().isoformat(),
     }
+
+
+# --- NATS Publish ---
+
+class NatsPublish(BaseModel):
+    subject: str
+    payload: str
+
+
+@app.post("/api/nats/publish")
+async def nats_publish(msg: NatsPublish):
+    """Publish a message to a NATS subject."""
+    ok = await publish_message(msg.subject, msg.payload)
+    if not ok:
+        raise HTTPException(status_code=503, detail="NATS not connected")
+    return {"published": True, "subject": msg.subject}
 
 
 # --- Commands CRUD ---
