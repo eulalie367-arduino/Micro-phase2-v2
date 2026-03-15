@@ -1,5 +1,31 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Device List, Test Data, Empty State (#26, #29, #30)
+
+### Completed Features
+
+**Feature #26: Device list shows real database records** ✅ PASSING
+- Created device VERIFY_DEV_77 via API, verified it appeared on Devices page
+- Deleted via API, navigated away and back, confirmed device removed
+- No mock data patterns in codebase, zero console errors
+
+**Feature #29: Unique test data TEST_12345 appears in UI** ✅ PASSING
+- Created command with TEST_12345_VERIFY_ME payload via API
+- Navigated to Commands page, exact string rendered in UI
+- No unexpected data in list, zero console errors
+- Cleaned up test data after verification
+
+**Feature #30: Empty state when no commands exist** ✅ PASSING
+- Confirmed API returns empty array when no commands
+- Commands page shows "Command History (0)" and "No commands sent yet"
+- No fake/mock data appears, zero console errors
+
+### Current Status
+- 3 features completed this session (#26, #29, #30)
+- All verified via browser automation
+- No code changes needed - existing implementation already correct
+- ~41/83 features passing (~49%)
+
 ## Session: 2026-03-15 - Browser Navigation & Clear History (#14, #15, #49)
 
 ### Completed Features
