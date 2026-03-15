@@ -1,5 +1,35 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Data Persistence & Count Verification
+
+### Completed Features
+
+**Feature #27: Created command appears after page refresh** PASSING
+- Created command via API, verified it appeared on Commands page
+- Refreshed page (full navigation reload), command still present
+- Data persists across server restart (SQLite file-based storage)
+- Zero console errors on clean page load
+
+**Feature #28: Deleted command gone after page refresh** PASSING
+- Created command via API, deleted via API
+- Navigated to Commands page, deleted command not shown
+- Refreshed page multiple times, deleted command stays gone
+- Zero console errors
+
+**Feature #33: Record count in UI matches database** PASSING
+- Created 3 commands via API (total 5 in DB with other agents' data)
+- Commands page heading shows "Command History (5)"
+- Direct DB query via check_schema.py confirms 5 records
+- UI table displays all 5 rows with correct data
+- Count in heading matches DB count exactly
+
+### Current Status
+- All 3 assigned features verified and marked passing
+- No code changes needed - existing implementation already correct
+- Cleaned up test data after verification
+
+---
+
 ## Session: 2026-03-15 - Navigation & Page Routing Verification
 
 ### Completed Features
