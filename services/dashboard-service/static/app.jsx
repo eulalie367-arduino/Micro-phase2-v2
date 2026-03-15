@@ -153,6 +153,74 @@ function TelemetryDetailModal({ entry, onClose }) {
     );
 }
 
+// --- WebSocket Hook for Real-time Telemetry ---
+function useTelemetryWebSocket(onMessage) {
+    const [wsStatus, setWsStatus] = useState('disconnected');
+    const wsRef = React.useRef(null);
+    const reconnectRef = React.useRef(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        function connectWs() {
+            if (cancelled) return;
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = protocol + '//' + window.location.host + '/ws/telemetry';
+            const ws = new WebSocket(wsUrl);
+            wsRef.current = ws;
+
+            ws.onopen = () => {
+                if (!cancelled) setWsStatus('connected');
+                // Send periodic keepalive pings
+                reconnectRef.current = setInterval(() => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send('ping');
+                    }
+                }, 30000);
+            };
+
+            ws.onmessage = (event) => {
+                if (event.data === 'pong') return;
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'telemetry') {
+                        onMessage(data);
+                    }
+                } catch (e) {
+                    console.error('WebSocket parse error:', e);
+                }
+            };
+
+            ws.onclose = () => {
+                if (!cancelled) {
+                    setWsStatus('disconnected');
+                    if (reconnectRef.current) clearInterval(reconnectRef.current);
+                    // Auto-reconnect after 3 seconds
+                    setTimeout(connectWs, 3000);
+                }
+            };
+
+            ws.onerror = () => {
+                if (!cancelled) setWsStatus('error');
+            };
+        }
+
+        connectWs();
+
+        return () => {
+            cancelled = true;
+            if (reconnectRef.current) clearInterval(reconnectRef.current);
+            if (wsRef.current) {
+                wsRef.current.onclose = null; // prevent reconnect on cleanup
+                wsRef.current.close();
+            }
+        };
+    }, []); // onMessage is stable via useCallback
+
+    return wsStatus;
+}
+
 // --- Telemetry Page ---
 function TelemetryPage() {
     const [telemetry, setTelemetry] = useState([]);
@@ -162,13 +230,19 @@ function TelemetryPage() {
         fetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
     }, []);
 
+    // Load initial data from REST API
     useEffect(() => { loadTelemetry(); }, [loadTelemetry]);
 
-    // Auto-refresh every 5 seconds
-    useEffect(() => {
-        const interval = setInterval(loadTelemetry, 5000);
-        return () => clearInterval(interval);
-    }, [loadTelemetry]);
+    // Handle real-time WebSocket messages - prepend new entries
+    const handleWsMessage = useCallback((data) => {
+        setTelemetry(prev => {
+            // Avoid duplicates by checking ID
+            if (data.id && prev.some(t => t.id === data.id)) return prev;
+            return [data, ...prev];
+        });
+    }, []);
+
+    const wsStatus = useTelemetryWebSocket(handleWsMessage);
 
     return (
         <div className="main-content">
@@ -179,7 +253,12 @@ function TelemetryPage() {
             <div className="card">
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                     <h2>Telemetry Messages ({telemetry.length})</h2>
-                    <button className="btn btn-primary btn-sm" onClick={loadTelemetry}>Refresh</button>
+                    <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+                        <span className={"badge " + (wsStatus === 'connected' ? 'badge-online' : 'badge-offline')} data-testid="ws-status">
+                            WS: {wsStatus}
+                        </span>
+                        <button className="btn btn-primary btn-sm" onClick={loadTelemetry}>Refresh</button>
+                    </div>
                 </div>
                 {telemetry.length === 0 ? (
                     <div className="empty-state"><p>No telemetry data received yet</p></div>
@@ -218,13 +297,24 @@ function TelemetryPage() {
 // --- Log Viewer Page ---
 function LogViewerPage() {
     const [logs, setLogs] = useState([]);
+    const [natsMessages, setNatsMessages] = useState([]);
     const [newLog, setNewLog] = useState({ level: 'INFO', message: '' });
 
     const loadLogs = useCallback(() => {
         fetch(API_BASE + '/logs').then(r => r.json()).then(setLogs).catch(console.error);
     }, []);
 
-    useEffect(() => { loadLogs(); }, [loadLogs]);
+    const loadNatsMessages = useCallback(() => {
+        fetch(API_BASE + '/nats-messages').then(r => r.json()).then(setNatsMessages).catch(console.error);
+    }, []);
+
+    useEffect(() => { loadLogs(); loadNatsMessages(); }, [loadLogs, loadNatsMessages]);
+
+    // Auto-refresh NATS messages every 5 seconds
+    useEffect(() => {
+        const interval = setInterval(loadNatsMessages, 5000);
+        return () => clearInterval(interval);
+    }, [loadNatsMessages]);
 
     const addLog = () => {
         if (!newLog.message.trim()) return;
@@ -243,6 +333,38 @@ function LogViewerPage() {
             <div className="page-header">
                 <h1>Log Viewer</h1>
                 <p>System-wide NATS message logs</p>
+            </div>
+            <div className="card">
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <h2>NATS Messages ({natsMessages.length})</h2>
+                    <button className="btn btn-primary btn-sm" onClick={loadNatsMessages}>Refresh</button>
+                </div>
+                {natsMessages.length === 0 ? (
+                    <div className="empty-state"><p>No NATS messages yet</p></div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Subject</th>
+                                <th>Payload</th>
+                                <th>Source</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {natsMessages.map((msg, idx) => (
+                                <tr key={idx}>
+                                    <td><span className={"badge badge-" + msg.type}>{msg.type}</span></td>
+                                    <td><span className="badge badge-info">{msg.subject}</span></td>
+                                    <td><code>{msg.payload && msg.payload.length > 80 ? msg.payload.substring(0, 80) + '...' : msg.payload}</code></td>
+                                    <td>{msg.source}</td>
+                                    <td>{msg.timestamp}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
             <div className="card">
                 <h2>Add Log Entry</h2>

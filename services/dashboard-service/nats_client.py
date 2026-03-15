@@ -18,6 +18,38 @@ NATS_URL = os.environ.get("NATS_URL", "nats://localhost:4222")
 _nc = None
 _subscription = None
 
+# WebSocket clients for real-time streaming
+_ws_clients = set()
+
+
+def register_ws_client(ws):
+    """Register a WebSocket client for real-time telemetry."""
+    _ws_clients.add(ws)
+    logger.info("WebSocket client registered (total: %d)", len(_ws_clients))
+
+
+def unregister_ws_client(ws):
+    """Unregister a WebSocket client."""
+    _ws_clients.discard(ws)
+    logger.info("WebSocket client unregistered (total: %d)", len(_ws_clients))
+
+
+async def _broadcast_to_ws(message_data: dict):
+    """Broadcast a telemetry message to all connected WebSocket clients."""
+    if not _ws_clients:
+        return
+
+    payload = json.dumps(message_data)
+    disconnected = set()
+    for ws in _ws_clients.copy():
+        try:
+            await ws.send_text(payload)
+        except Exception:
+            disconnected.add(ws)
+
+    for ws in disconnected:
+        _ws_clients.discard(ws)
+
 
 async def _handle_telemetry(msg):
     """Handle incoming telemetry messages from NATS and store in database."""
@@ -39,19 +71,38 @@ async def _handle_telemetry(msg):
         pass
 
     # Store in database
+    record_id = None
+    timestamp = None
     try:
         conn = get_connection()
         try:
-            conn.execute(
+            cursor = conn.execute(
                 "INSERT INTO telemetry (subject, payload, source) VALUES (?, ?, ?)",
                 (subject, data, source),
             )
             conn.commit()
-            logger.info("Telemetry stored in DB: subject=%s", subject)
+            record_id = cursor.lastrowid
+            row = conn.execute(
+                "SELECT timestamp FROM telemetry WHERE id = ?", (record_id,)
+            ).fetchone()
+            if row:
+                timestamp = row["timestamp"]
+            logger.info("Telemetry stored in DB: subject=%s id=%s", subject, record_id)
         finally:
             conn.close()
     except Exception as e:
         logger.error("Failed to store telemetry in DB: %s", e)
+
+    # Broadcast to WebSocket clients in real-time
+    ws_message = {
+        "type": "telemetry",
+        "id": record_id,
+        "subject": subject,
+        "payload": data,
+        "source": source,
+        "timestamp": timestamp,
+    }
+    await _broadcast_to_ws(ws_message)
 
 
 async def connect_nats():
