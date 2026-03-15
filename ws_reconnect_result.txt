@@ -1,0 +1,6 @@
+PASS: WebSocket reconnect works
+- First connection received messages
+- Disconnected cleanly
+- Reconnected successfully
+- New messages received after reconnect
+- All messages persisted in database
