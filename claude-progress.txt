@@ -1,5 +1,55 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Device CRUD Workflow via UI (Features #43, #44, #45)
+
+### Completed Features
+
+**Feature #43: Create device workflow via UI** PASSING
+- Added success/error feedback messages to device registration form
+- Added led-feedback CSS styles (success green, error red)
+- Form fills name, type, status, submits, shows success message with device ID
+- Device appears in list immediately, persists after refresh
+- Zero console errors
+
+**Feature #44: Edit device workflow via UI** PASSING
+- Added inline editing to device table rows (Edit button toggles input fields)
+- Edit mode shows text inputs for name/type, dropdown for status, Save/Cancel buttons
+- PUT /api/devices/{id} updates name, type, status in database
+- Success feedback shown after save, changes persist after refresh
+- Verified via API that DB reflects updated values
+
+**Feature #45: Delete device workflow via UI** PASSING
+- Added Delete button to each device row with window.confirm() dialog
+- Confirmation shows device name for clarity
+- After accepting confirmation, device removed from list with success feedback
+- Deletion persists after page refresh, confirmed gone from DB via API
+- Zero console errors
+
+### Implementation Details
+- Updated DevicesPage component with edit/delete state management
+- Added form-input-sm CSS class for inline table editing
+- Added editing-row CSS class for visual feedback during edit
+- Added showFeedback helper for consistent success/error messaging
+- All changes committed: 81bc543
+
+## Session: 2026-03-15 - Active Nav Link Highlighting (Feature #13)
+
+### Completed Features
+
+**Feature #13: Active nav link visually highlighted** ✅ PASSING
+- Verified Dashboard nav link highlighted (blue text, darker background) when on Dashboard page
+- Navigated to Devices page, verified Devices link highlighted and Dashboard link no longer highlighted
+- CSS: `.navbar-links a.active` uses `color: #4fc3f7; background: #2a3f50` vs default grey
+- React: `className={currentPage === link.id ? 'active' : ''}` in Navbar component
+- Zero JS console errors
+- No code changes needed - implementation already existed
+
+### Current Status
+- Feature #13 verified and marked passing
+- 36/83 features passing (43.4%)
+
+---
+
 ## Session: 2026-03-15 - LED Toggle E2E, Back Button, Command Status (Features #41, #73, #67)
 
 ### Completed Features
