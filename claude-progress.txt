@@ -1,5 +1,43 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - NATS Telemetry Integration & Telemetry UI
+
+### Completed Features
+
+**Feature #22: Telemetry messages persist in database** ✅ PASSING
+- Created nats_client.py with NATS subscription to telemetry.> subjects
+- Messages received via NATS are automatically stored in SQLite telemetry table
+- Source extracted from JSON payload when available
+- NATS connect/disconnect integrated into FastAPI startup/shutdown lifecycle
+- Added /api/nats/publish endpoint for publishing test messages
+- Added nats-py to requirements.txt
+- Verified: publish to NATS → stored in DB → retrievable via GET /api/telemetry
+- Data persists across server restart (SQLite file-based)
+
+**Feature #37: Telemetry data shows correct NATS subject** ✅ PASSING
+- Added TelemetryPage component to React SPA with table view
+- Table shows ID, Subject, Payload, Source, Timestamp columns
+- Subject displayed with badge-info styling
+- Auto-refresh every 5 seconds + manual Refresh button
+- Added Telemetry nav link to navigation bar
+- Verified: telemetry.temperature subject displayed correctly in UI
+
+**Feature #40: Telemetry from multiple subjects stored separately** ✅ PASSING
+- Published to telemetry.temp and telemetry.humidity via NATS
+- Both stored with correct, distinct subjects in database
+- Verified in UI: all subjects (telemetry.temp, telemetry.humidity, telemetry.temperature, telemetry.test) displayed separately
+- Zero console errors in browser
+
+### Implementation Details
+- services/dashboard-service/nats_client.py: NATS subscriber with DB persistence
+- Updated main.py with NATS lifecycle management and publish endpoint
+- Updated app.jsx with TelemetryPage component
+- Updated styles.css with badge-info style
+
+### Current Status
+- 3 features completed this session (#22, #37, #40)
+- NATS integration fully operational with telemetry subscription
+
 ## Session: 2026-03-15 - Data Persistence & Count Verification
 
 ### Completed Features
