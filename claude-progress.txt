@@ -1,5 +1,32 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-15 - Navigation & Page Routing Verification
+
+### Completed Features
+
+**Feature #7: Navigation bar renders with all links** PASSING
+- Added static file serving (StaticFiles mount + FileResponse for /) to FastAPI backend
+- Verified navbar displays: Dashboard, Log Viewer, Commands, Devices links
+- All links render correctly with active state highlighting
+- Screenshot verified visual appearance
+
+**Feature #10: Commands page accessible from nav** PASSING
+- Clicked Commands nav link, verified page content displayed
+- Commands page shows Send Command form and Command History table
+- URL updates with #commands hash, zero console errors
+
+**Feature #11: Devices page accessible from nav** PASSING
+- Clicked Devices nav link, verified page content displayed
+- Devices page shows Register Device form and Device List table with real data
+- URL updates with #devices hash, zero console errors
+
+### Current Status
+- All 3 assigned features (#7, #10, #11) completed and verified via browser automation
+- No mock data patterns in codebase
+- Zero JS console errors (only Babel warning for in-browser transpilation)
+
+---
+
 ## Session: 2026-03-15 - Mock Data Scan & Database Verification
 
 ### Completed Features
