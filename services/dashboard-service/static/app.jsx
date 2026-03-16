@@ -443,10 +443,14 @@ function useTelemetryWebSocket(onMessage) {
 // --- Telemetry Page ---
 function TelemetryPage() {
     const [telemetry, setTelemetry] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [selectedEntry, setSelectedEntry] = useState(null);
 
     const loadTelemetry = useCallback(() => {
-        safeFetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
+        safeFetch(API_BASE + '/telemetry').then(r => r.json()).then(data => {
+            setTelemetry(data);
+            setLoading(false);
+        }).catch(err => { console.error(err); setLoading(false); });
     }, []);
 
     // Load initial data from REST API
@@ -799,7 +803,9 @@ function CommandsPage() {
                         <button className="btn btn-danger btn-sm" onClick={clearHistory}>Clear History</button>
                     )}
                 </div>
-                {commands.length === 0 ? (
+                {loading ? (
+                    <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading commands...</p></div>
+                ) : commands.length === 0 ? (
                     <div className="empty-state"><p>No commands sent yet</p></div>
                 ) : (
                     <table className="data-table">

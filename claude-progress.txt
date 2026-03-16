@@ -1,5 +1,35 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Command Details, Device Details, Resend Command (#46, #48, #50)
+
+### Completed Features
+
+**Feature #46: View command details workflow** PASSING
+- Added CommandDetailModal component (similar to TelemetryDetailModal)
+- Click any command row to see full details in modal
+- Modal shows: subject (badge), pretty-printed JSON payload, status (badge), timestamp
+- Close via X button, overlay click, or Escape key
+- stopPropagation on Delete button to prevent modal from opening
+
+**Feature #48: View device details workflow** PASSING
+- DeviceDetailView component already existed, verified it works
+- Click device name to see full info: ID, Name, Type, Status, Last Seen
+- "Back to Device List" button returns to device list
+- Zero console errors throughout
+
+**Feature #50: Resend previous command workflow** PASSING
+- Added resendCommand function and Resend button to each command row
+- Resend POSTs same subject+payload, creates new command with new ID and timestamp
+- Success feedback shown: "Command resent successfully (new ID: X)"
+- Original command preserved, new entry appears at top of list
+
+### Current Status
+- 3 features completed this session (#46, #48, #50)
+- ~51/83 features passing (~61%)
+- All verified via browser automation with zero console errors
+
+---
+
 ## Session: 2026-03-16 - Empty State, Timestamps, Device Creation (#32, #34, #36)
 
 ### Completed Features
