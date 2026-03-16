@@ -1,5 +1,35 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Empty State, Timestamps, Device Creation (#32, #34, #36)
+
+### Completed Features
+
+**Feature #32: Empty state when no devices exist** ✅ PASSING
+- Deleted all devices via API, navigated to Devices page
+- Verified "No devices registered" empty state message displayed
+- Device List heading shows count (0)
+- No code changes needed - already implemented
+
+**Feature #34: Record timestamps match database values** ✅ PASSING
+- Created command via API, noted server timestamp: 2026-03-16 01:01:47
+- Navigated to Commands page, found command in table
+- UI timestamp matches DB timestamp exactly: 2026-03-16 01:01:47
+- No code changes needed - already implemented
+
+**Feature #36: Newly created device appears immediately** ✅ PASSING
+- Navigated to Devices page, count was 0
+- Filled form and clicked Add to create TEST_DEVICE_36
+- Device appeared immediately in list, count incremented to 1
+- Success feedback displayed
+- No code changes needed - already implemented
+
+### Current Status
+- 3 features completed this session (#32, #34, #36)
+- All verified via browser automation with zero console errors
+- ~51/83 features passing (~61%)
+
+---
+
 ## Session: 2026-03-15 - Footer, SPA Nav, Real DB Records (#19, #20, #24)
 
 ### Completed Features
