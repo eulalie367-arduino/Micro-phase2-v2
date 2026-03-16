@@ -4,6 +4,114 @@ const { useState, useEffect, useCallback } = React;
 
 const API_BASE = '/api';
 
+// --- Network Error Banner ---
+// Global network error state shared across components
+let _networkErrorListeners = [];
+let _networkError = null;
+
+function setNetworkError(error) {
+    _networkError = error;
+    _networkErrorListeners.forEach(fn => fn(error));
+}
+
+function clearNetworkError() {
+    _networkError = null;
+    _networkErrorListeners.forEach(fn => fn(null));
+}
+
+function useNetworkError() {
+    const [error, setError] = useState(_networkError);
+    useEffect(() => {
+        _networkErrorListeners.push(setError);
+        return () => {
+            _networkErrorListeners = _networkErrorListeners.filter(fn => fn !== setError);
+        };
+    }, []);
+    return error;
+}
+
+// Safe fetch wrapper that shows user-friendly errors on network failure
+function safeFetch(url, options) {
+    return fetch(url, options).then(response => {
+        // Clear any previous network error on successful connection
+        if (_networkError) clearNetworkError();
+        return response;
+    }).catch(err => {
+        const isNetworkError = err.name === 'TypeError' || err.message.includes('Failed to fetch') || err.message.includes('NetworkError') || err.message.includes('Network request failed');
+        if (isNetworkError) {
+            setNetworkError('Unable to connect to the server. Please check that the backend is running and try again.');
+        }
+        throw err;
+    });
+}
+
+function NetworkErrorBanner() {
+    const error = useNetworkError();
+    const [dismissed, setDismissed] = useState(false);
+
+    // Reset dismissed state when error changes
+    useEffect(() => {
+        if (error) setDismissed(false);
+    }, [error]);
+
+    if (!error || dismissed) return null;
+
+    return (
+        <div className="network-error-banner" role="alert" data-testid="network-error-banner">
+            <div className="network-error-content">
+                <span className="network-error-icon">⚠</span>
+                <span className="network-error-message">{error}</span>
+                <button className="network-error-dismiss" onClick={() => setDismissed(true)} aria-label="Dismiss">&times;</button>
+            </div>
+        </div>
+    );
+}
+
+// --- Error Boundary ---
+class ErrorBoundary extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false, error: null };
+    }
+
+    static getDerivedStateFromError(error) {
+        return { hasError: true, error };
+    }
+
+    componentDidCatch(error, errorInfo) {
+        console.error('ErrorBoundary caught an error:', error, errorInfo);
+    }
+
+    handleReset() {
+        this.setState({ hasError: false, error: null });
+        window.location.hash = '#dashboard';
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="error-boundary-fallback" role="alert" data-testid="error-boundary">
+                    <div className="error-boundary-content">
+                        <h2>Something went wrong</h2>
+                        <p>An unexpected error occurred while rendering this page.</p>
+                        <p className="error-boundary-detail">{this.state.error && this.state.error.toString()}</p>
+                        <button className="btn btn-primary" onClick={() => this.handleReset()}>
+                            Return to Dashboard
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
+}
+
+// --- Error Test Page (for error boundary verification) ---
+function ErrorTestPage() {
+    // This component intentionally throws during render to test ErrorBoundary
+    throw new Error('Test error for error boundary verification');
+}
+
 // --- Navigation Bar ---
 function Navbar({ currentPage }) {
     const links = [
@@ -45,13 +153,16 @@ function DashboardPage() {
     const [recentTelemetry, setRecentTelemetry] = useState([]);
     const [statsLoaded, setStatsLoaded] = useState(false);
 
+    const [loadError, setLoadError] = useState(null);
+
     const loadStats = useCallback(() => {
+        setLoadError(null);
         Promise.all([
-            fetch(API_BASE + '/commands').then(r => r.json()),
-            fetch(API_BASE + '/telemetry').then(r => r.json()),
-            fetch(API_BASE + '/devices').then(r => r.json()),
-            fetch(API_BASE + '/logs').then(r => r.json()),
-            fetch(API_BASE + '/health').then(r => r.json()),
+            safeFetch(API_BASE + '/commands').then(r => r.json()),
+            safeFetch(API_BASE + '/telemetry').then(r => r.json()),
+            safeFetch(API_BASE + '/devices').then(r => r.json()),
+            safeFetch(API_BASE + '/logs').then(r => r.json()),
+            safeFetch(API_BASE + '/health').then(r => r.json()),
         ]).then(([cmds, tel, devs, logs, h]) => {
             setStats({
                 commands: cmds.length,
@@ -62,16 +173,31 @@ function DashboardPage() {
             setRecentTelemetry(tel.slice(0, 5));
             setHealth(h);
             setStatsLoaded(true);
-        }).catch(err => console.error('Failed to load dashboard stats:', err));
+            setLoadError(null);
+        }).catch(err => {
+            console.error('Failed to load dashboard stats:', err);
+            const msg = err.message.includes('Failed to fetch') ? 'Cannot connect to server. The backend may be down.' : 'Failed to load dashboard data: ' + err.message;
+            setLoadError(msg);
+        });
     }, []);
 
     useEffect(() => { loadStats(); }, [loadStats]);
+
+    // Real-time telemetry count update via WebSocket
+    const handleWsMessage = useCallback((data) => {
+        if (data.type === 'telemetry') {
+            setStats(prev => ({ ...prev, telemetry: prev.telemetry + 1 }));
+            setRecentTelemetry(prev => [data, ...prev].slice(0, 5));
+        }
+    }, []);
+
+    useTelemetryWebSocket(handleWsMessage);
 
     const toggleLED = () => {
         const newState = ledStatus === 'on' ? 'off' : 'on';
         const payload = JSON.stringify({ state: newState });
         setLedFeedback(null);
-        fetch(API_BASE + '/commands', {
+        safeFetch(API_BASE + '/commands', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ subject: 'command.led', payload: payload }),
@@ -99,6 +225,11 @@ function DashboardPage() {
                 <h1>Dashboard</h1>
                 <p>System overview for Project Acropolis</p>
             </div>
+            {loadError && (
+                <div className="led-feedback led-feedback-error" style={{marginBottom: '16px'}} data-testid="dashboard-error">
+                    {loadError}
+                </div>
+            )}
             <div className="stats-grid">
                 <div className="stat-card">
                     <div className="stat-value">{stats.commands}</div>
@@ -315,7 +446,7 @@ function TelemetryPage() {
     const [selectedEntry, setSelectedEntry] = useState(null);
 
     const loadTelemetry = useCallback(() => {
-        fetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
+        safeFetch(API_BASE + '/telemetry').then(r => r.json()).then(setTelemetry).catch(console.error);
     }, []);
 
     // Load initial data from REST API
@@ -389,11 +520,11 @@ function LogViewerPage() {
     const [newLog, setNewLog] = useState({ level: 'INFO', message: '' });
 
     const loadLogs = useCallback(() => {
-        fetch(API_BASE + '/logs').then(r => r.json()).then(setLogs).catch(console.error);
+        safeFetch(API_BASE + '/logs').then(r => r.json()).then(setLogs).catch(console.error);
     }, []);
 
     const loadNatsMessages = useCallback(() => {
-        fetch(API_BASE + '/nats-messages').then(r => r.json()).then(setNatsMessages).catch(console.error);
+        safeFetch(API_BASE + '/nats-messages').then(r => r.json()).then(setNatsMessages).catch(console.error);
     }, []);
 
     useEffect(() => { loadLogs(); loadNatsMessages(); }, [loadLogs, loadNatsMessages]);
@@ -406,7 +537,7 @@ function LogViewerPage() {
 
     const addLog = () => {
         if (!newLog.message.trim()) return;
-        fetch(API_BASE + '/logs', {
+        safeFetch(API_BASE + '/logs', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newLog),
@@ -494,38 +625,105 @@ function LogViewerPage() {
     );
 }
 
+// --- Command Detail Modal ---
+function CommandDetailModal({ command, onClose }) {
+    if (!command) return null;
+
+    var formattedPayload = command.payload;
+    try {
+        formattedPayload = JSON.stringify(JSON.parse(command.payload), null, 2);
+    } catch (e) {}
+
+    const handleOverlayClick = (e) => {
+        if (e.target === e.currentTarget) onClose();
+    };
+
+    useEffect(() => {
+        const handleKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, [onClose]);
+
+    return (
+        <div className="modal-overlay" onClick={handleOverlayClick}>
+            <div className="modal" role="dialog" aria-label="Command Detail">
+                <div className="modal-header">
+                    <h2>Command Detail #{command.id}</h2>
+                    <button className="modal-close" onClick={onClose} aria-label="Close">&times;</button>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Subject</div>
+                    <div className="detail-value">
+                        <span className="badge badge-info">{command.subject}</span>
+                    </div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Payload</div>
+                    <div className="detail-value">
+                        <pre style={{margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all'}}><code>{formattedPayload}</code></pre>
+                    </div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Status</div>
+                    <div className="detail-value">
+                        <span className={"badge badge-" + command.status}>{command.status}</span>
+                    </div>
+                </div>
+                <div className="detail-row">
+                    <div className="detail-label">Timestamp</div>
+                    <div className="detail-value">{command.created_at}</div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // --- Commands Page ---
 function CommandsPage() {
     const [commands, setCommands] = useState([]);
     const [newCmd, setNewCmd] = useState({ subject: '', payload: '' });
+    const [selectedCommand, setSelectedCommand] = useState(null);
 
     const loadCommands = useCallback(() => {
-        fetch(API_BASE + '/commands').then(r => r.json()).then(setCommands).catch(console.error);
+        safeFetch(API_BASE + '/commands').then(r => r.json()).then(setCommands).catch(console.error);
     }, []);
 
     useEffect(() => { loadCommands(); }, [loadCommands]);
 
+    const [cmdFeedback, setCmdFeedback] = useState(null);
+
     const sendCommand = () => {
         if (!newCmd.subject.trim() || !newCmd.payload.trim()) return;
-        fetch(API_BASE + '/commands', {
+        setCmdFeedback(null);
+        safeFetch(API_BASE + '/commands', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newCmd),
-        }).then(r => r.json()).then(() => {
+        }).then(r => {
+            if (!r.ok) throw new Error('Server returned ' + r.status);
+            return r.json();
+        }).then(() => {
             setNewCmd({ subject: '', payload: '' });
+            setCmdFeedback({ type: 'success', message: 'Command sent successfully' });
+            setTimeout(() => setCmdFeedback(null), 4000);
             loadCommands();
-        }).catch(console.error);
+        }).catch(err => {
+            console.error('Command error:', err);
+            const msg = err.message.includes('Failed to fetch') ? 'Cannot connect to server. Please check that the backend is running.' : 'Failed to send command: ' + err.message;
+            setCmdFeedback({ type: 'error', message: msg });
+            setTimeout(() => setCmdFeedback(null), 8000);
+        });
     };
 
     const deleteCommand = (id) => {
-        fetch(API_BASE + '/commands/' + id, { method: 'DELETE' })
+        safeFetch(API_BASE + '/commands/' + id, { method: 'DELETE' })
             .then(() => loadCommands())
             .catch(console.error);
     };
 
     const clearHistory = () => {
         if (!window.confirm('Are you sure you want to clear all command history? This cannot be undone.')) return;
-        fetch(API_BASE + '/commands', { method: 'DELETE' })
+        safeFetch(API_BASE + '/commands', { method: 'DELETE' })
             .then(r => r.json())
             .then(() => loadCommands())
             .catch(console.error);
@@ -553,6 +751,11 @@ function CommandsPage() {
                         <button className="btn btn-primary" onClick={sendCommand}>Send</button>
                     </div>
                 </div>
+                {cmdFeedback && (
+                    <div className={"led-feedback led-feedback-" + cmdFeedback.type} style={{marginTop: '12px'}} data-testid="command-feedback">
+                        {cmdFeedback.message}
+                    </div>
+                )}
             </div>
             <div className="card">
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
@@ -577,32 +780,74 @@ function CommandsPage() {
                         </thead>
                         <tbody>
                             {commands.map(cmd => (
-                                <tr key={cmd.id}>
+                                <tr key={cmd.id} className="clickable" onClick={() => setSelectedCommand(cmd)} title="Click to view details">
                                     <td>{cmd.id}</td>
                                     <td>{cmd.subject}</td>
                                     <td>{cmd.payload}</td>
                                     <td><span className={"badge badge-" + cmd.status}>{cmd.status}</span></td>
                                     <td>{cmd.created_at}</td>
-                                    <td><button className="btn btn-danger btn-sm" onClick={() => deleteCommand(cmd.id)}>Delete</button></td>
+                                    <td><button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); deleteCommand(cmd.id); }}>Delete</button></td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 )}
             </div>
+            {selectedCommand && (
+                <CommandDetailModal command={selectedCommand} onClose={() => setSelectedCommand(null)} />
+            )}
         </div>
     );
 }
 
 // --- Devices Page ---
+function DeviceDetailView({ device, onBack }) {
+    return (
+        <div className="main-content">
+            <div className="page-header">
+                <h1>Device Details</h1>
+                <p>Full information for {device.name}</p>
+            </div>
+            <div className="card">
+                <button className="btn btn-sm" onClick={onBack} style={{background: '#546e7a', color: 'white', marginBottom: '16px'}}>
+                    ← Back to Device List
+                </button>
+                <div className="device-detail-grid">
+                    <div className="device-detail-row">
+                        <span className="device-detail-label">ID</span>
+                        <span className="device-detail-value">{device.id}</span>
+                    </div>
+                    <div className="device-detail-row">
+                        <span className="device-detail-label">Name</span>
+                        <span className="device-detail-value">{device.name}</span>
+                    </div>
+                    <div className="device-detail-row">
+                        <span className="device-detail-label">Type</span>
+                        <span className="device-detail-value">{device.type}</span>
+                    </div>
+                    <div className="device-detail-row">
+                        <span className="device-detail-label">Status</span>
+                        <span className="device-detail-value"><span className={"badge badge-" + device.status}>{device.status}</span></span>
+                    </div>
+                    <div className="device-detail-row">
+                        <span className="device-detail-label">Last Seen</span>
+                        <span className="device-detail-value">{device.last_seen || 'Never'}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function DevicesPage() {
     const [devices, setDevices] = useState([]);
     const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
     const [feedback, setFeedback] = useState(null);
     const [editingDevice, setEditingDevice] = useState(null);
+    const [selectedDevice, setSelectedDevice] = useState(null);
 
     const loadDevices = useCallback(() => {
-        fetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
+        safeFetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
     }, []);
 
     useEffect(() => { loadDevices(); }, [loadDevices]);
@@ -615,7 +860,7 @@ function DevicesPage() {
     const addDevice = () => {
         if (!newDevice.name.trim() || !newDevice.type.trim()) return;
         setFeedback(null);
-        fetch(API_BASE + '/devices', {
+        safeFetch(API_BASE + '/devices', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newDevice),
@@ -641,7 +886,7 @@ function DevicesPage() {
 
     const saveEdit = () => {
         if (!editingDevice || !editingDevice.name.trim() || !editingDevice.type.trim()) return;
-        fetch(API_BASE + '/devices/' + editingDevice.id, {
+        safeFetch(API_BASE + '/devices/' + editingDevice.id, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: editingDevice.name, type: editingDevice.type, status: editingDevice.status }),
@@ -659,7 +904,7 @@ function DevicesPage() {
 
     const deleteDevice = (id, name) => {
         if (!window.confirm('Are you sure you want to delete device "' + name + '"?')) return;
-        fetch(API_BASE + '/devices/' + id, { method: 'DELETE' })
+        safeFetch(API_BASE + '/devices/' + id, { method: 'DELETE' })
             .then(r => {
                 if (!r.ok) throw new Error('Failed to delete device');
                 showFeedback('success', 'Device "' + name + '" deleted');
@@ -667,6 +912,10 @@ function DevicesPage() {
             })
             .catch(err => showFeedback('error', 'Failed to delete device: ' + err.message));
     };
+
+    if (selectedDevice) {
+        return <DeviceDetailView device={selectedDevice} onBack={() => setSelectedDevice(null)} />;
+    }
 
     return (
         <div className="main-content">
@@ -740,16 +989,16 @@ function DevicesPage() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    <tr key={dev.id}>
+                                    <tr key={dev.id} className="clickable-row" onClick={() => setSelectedDevice(dev)}>
                                         <td>{dev.id}</td>
-                                        <td>{dev.name}</td>
+                                        <td><a href="#" className="device-link" onClick={e => { e.preventDefault(); setSelectedDevice(dev); }}>{dev.name}</a></td>
                                         <td>{dev.type}</td>
                                         <td><span className={"badge badge-" + dev.status}>{dev.status}</span></td>
                                         <td>{dev.last_seen}</td>
                                         <td>
-                                            <button className="btn btn-primary btn-sm" onClick={() => startEdit(dev)}>Edit</button>
+                                            <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); startEdit(dev); }}>Edit</button>
                                             {' '}
-                                            <button className="btn btn-danger btn-sm" onClick={() => deleteDevice(dev.id, dev.name)}>Delete</button>
+                                            <button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); deleteDevice(dev.id, dev.name); }}>Delete</button>
                                         </td>
                                     </tr>
                                 )
@@ -871,6 +1120,7 @@ function App() {
             case 'log-viewer': return <LogViewerPage />;
             case 'commands': return <CommandsPage />;
             case 'devices': return <DevicesPage />;
+            case 'error-test': return <ErrorTestPage />;
             default: return <NotFoundPage pageName={currentPage} />;
         }
     };
@@ -878,8 +1128,11 @@ function App() {
     return (
         <div className="app-wrapper">
             <Navbar currentPage={currentPage} />
+            <NetworkErrorBanner />
             <div className="app-body">
-                {renderPage()}
+                <ErrorBoundary key={currentPage}>
+                    {renderPage()}
+                </ErrorBoundary>
             </div>
             <Footer />
         </div>

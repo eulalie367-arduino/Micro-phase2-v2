@@ -541,3 +541,157 @@ body {
 .footer-separator {
     color: #37474f;
 }
+
+/* Device Detail View */
+.device-detail-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.device-detail-row {
+    display: flex;
+    padding: 12px 16px;
+    border-bottom: 1px solid #2a3f50;
+}
+
+.device-detail-row:last-child {
+    border-bottom: none;
+}
+
+.device-detail-label {
+    font-weight: 600;
+    color: #90a4ae;
+    min-width: 120px;
+    flex-shrink: 0;
+}
+
+.device-detail-value {
+    color: #e0e0e0;
+}
+
+/* Clickable table rows */
+.clickable-row {
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.clickable-row:hover {
+    background: rgba(79, 195, 247, 0.08);
+}
+
+.device-link {
+    color: #4fc3f7;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.device-link:hover {
+    text-decoration: underline;
+}
+
+/* Network Error Banner */
+.network-error-banner {
+    background: #b71c1c;
+    color: #fff;
+    padding: 12px 24px;
+    position: sticky;
+    top: 56px;
+    z-index: 99;
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from { transform: translateY(-100%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.network-error-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.network-error-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.network-error-message {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.network-error-dismiss {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 0 4px;
+    opacity: 0.8;
+    flex-shrink: 0;
+}
+
+.network-error-dismiss:hover {
+    opacity: 1;
+}
+
+/* Error Boundary Fallback */
+.error-boundary-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 400px;
+    padding: 2rem;
+}
+
+.error-boundary-content {
+    text-align: center;
+    max-width: 500px;
+    background: #1e2a35;
+    border: 1px solid #e74c3c;
+    border-radius: 12px;
+    padding: 2.5rem;
+}
+
+.error-boundary-content h2 {
+    color: #e74c3c;
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+}
+
+.error-boundary-content p {
+    color: #b0bec5;
+    margin-bottom: 0.75rem;
+}
+
+.error-boundary-detail {
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: #e57373;
+    background: #162029;
+    padding: 0.75rem;
+    border-radius: 6px;
+    margin-bottom: 1.5rem;
+    word-break: break-word;
+}
+
+.error-boundary-content .btn {
+    display: inline-block;
+    padding: 0.6rem 1.5rem;
+    background: #4fc3f7;
+    color: #0d1b2a;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.error-boundary-content .btn:hover {
+    background: #81d4fa;
+}

@@ -11,6 +11,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional
 
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
 from database import init_db, get_connection, check_connection
 from nats_client import (
     connect_nats, disconnect_nats, publish_message, is_connected,
