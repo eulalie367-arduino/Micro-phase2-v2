@@ -891,3 +891,38 @@ The next agent session should work on remaining in-progress features. The Docker
 - 3 features verified this session (#62, #63, #65)
 - No code changes needed - all features already implemented correctly
 - 64/83 features passing (77.1%)
+
+---
+
+## Session: 2026-03-16 - Page Refresh, Unsaved Changes Warning, Device Edit (Features #71, #77, #78)
+
+### Completed Features
+
+**Feature #71: Page refresh preserves data clears form** ✅ PASSING
+- Navigated to Commands page, typed in subject field
+- Page refresh (full reload) cleared form fields
+- Command list reloaded from database (13+ commands shown)
+- Zero console errors
+
+**Feature #77: Unsaved form changes warning on navigation** ✅ PASSING
+- Added global dirty form tracker (setFormDirty/isFormDirty)
+- useUnsavedChangesWarning hook tracks form dirty state per component
+- hashchange interceptor shows window.confirm dialog when form is dirty
+- Cancel dismisses dialog and restores previous hash (stays on page with form data)
+- Accept allows navigation and clears dirty state
+- beforeunload handler warns on browser tab close/refresh
+- Applied to CommandsPage (subject/payload) and DevicesPage (name/type)
+- Fixed double-dialog issue with restoringHashRef flag
+
+**Feature #78: Device edit form pre-populates current values** ✅ PASSING
+- Created test device via API (TEST_DEVICE_78, ESP32-S3, online)
+- Clicked Edit button on device row
+- Inline edit form showed: name="TEST_DEVICE_78", type="ESP32-S3", status="Online" [selected]
+- All three fields correctly pre-populated from current device data
+- Implementation already existed in startEdit function
+- Zero console errors
+
+### Current Status
+- 3 features completed this session (#71, #77, #78)
+- All verified via browser automation with zero console errors
+- 71/83 features passing (85.5%)
