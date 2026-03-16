@@ -1,5 +1,39 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Validation, Filter, Auto-scroll (#52, #68, #70)
+
+### Completed Features
+
+**Feature #52: Invalid command payload shows validation error** ✅ PASSING
+- Navigated to Commands page, clicked Send with empty fields
+- Validation error "Subject and payload are required." displayed
+- Tested empty subject with payload: "Subject is required." shown
+- Command History count unchanged (no DB entry created)
+- Backend also validates with 422 response for empty subject
+- Zero console errors
+
+**Feature #68: Filter sends correct query params to API** ✅ PASSING
+- Created test commands with subjects filter.test.alpha and filter.test.beta
+- Applied filter "filter.test.alpha" in UI
+- API responded with only matching command (count dropped to 1)
+- Results correctly filtered to show only alpha subject
+- Zero console errors
+
+**Feature #70: Log viewer auto-scrolls on new messages** ✅ PASSING
+- Added autoScroll state, natsTableRef, and prevMessageCountRef to LogViewerPage
+- Auto-scroll checkbox (checked by default) lets user toggle behavior
+- When new messages arrive, container scrolls to show newest via scrollIntoView
+- Scrollable container (maxHeight: 500px, overflowY: auto) allows scrolling through history
+- Published NATS test message, verified it appeared after auto-refresh
+- Zero console errors
+
+### Current Status
+- 3 features completed this session (#52, #68, #70)
+- All verified via browser automation with zero console errors
+- ~71/83 features passing (~85.5%)
+
+---
+
 ## Session: 2026-03-16 - URL Routing & Deep Links (#81, #82, #83)
 
 ### Completed Features
