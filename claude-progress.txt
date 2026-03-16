@@ -1,5 +1,38 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Network Error Handling, 422 Validation, Loading States (#51, #54, #55)
+
+### Completed Features
+
+**Feature #51: Network error when backend down shows message** ✅ PASSING
+- Added safeFetch wrapper that detects network failures (TypeError/Failed to fetch)
+- Added NetworkErrorBanner component with red banner, warning icon, dismiss button
+- Banner shows "Unable to connect to the server. Please check that the backend is running and try again."
+- Commands page shows inline error "Cannot connect to server. Please check that the backend is running."
+- Dashboard page shows load error when API unavailable
+- Error banner auto-clears when backend comes back online
+- Verified: stopped backend, sent command, error appeared, app didn't crash, restarted backend, error cleared
+
+**Feature #54: API returns 422 for invalid request body** ✅ PASSING
+- FastAPI Pydantic models already handle this out of the box
+- POST /api/commands with {} returns 422 with "subject" and "payload" field required errors
+- POST with partial body returns 422 indicating specific missing fields
+- No code changes needed - verified existing behavior
+
+**Feature #55: Loading state shown while data fetches** ✅ PASSING
+- Added loading spinner to Commands, Telemetry, Devices, Log Viewer pages
+- Loading state prevents "empty flash" (e.g., "No commands sent yet" before data loads)
+- Spinner uses CSS animation with blue accent color matching app theme
+- Loading disappears when data loads, showing either data table or empty state
+- Zero console errors
+
+### Current Status
+- 3 features completed this session (#51, #54, #55)
+- ~51/83 features passing
+- Server running on port 3000
+
+---
+
 ## Session: 2026-03-16 - Custom NATS Payload, Error Boundary, API Errors (#42, #56, #57)
 
 ### Completed Features
