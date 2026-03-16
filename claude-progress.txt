@@ -1,5 +1,38 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Custom NATS Payload, Error Boundary, API Errors (#42, #56, #57)
+
+### Completed Features
+
+**Feature #42: Send custom NATS payload end-to-end** ✅ PASSING
+- Navigated to Commands page, entered subject "test.custom" and payload {"msg":"hello"}
+- Clicked Send, verified success message and command in history table
+- Subject and payload match exactly, status "sent", timestamp accurate
+- Confirmed in database via API, cleaned up test data
+
+**Feature #56: Error boundary catches React errors** ✅ PASSING
+- Added ErrorBoundary class component with getDerivedStateFromError and componentDidCatch
+- Wraps page content with key={currentPage} for per-page error isolation
+- Fallback UI shows "Something went wrong" with error message and "Return to Dashboard" button
+- Navbar and footer remain visible during error (no white screen)
+- Added ErrorTestPage component for testing (throws during render)
+- Added CSS styles for error boundary fallback
+- Verified: navigating to #error-test shows fallback, clicking Return to Dashboard recovers
+
+**Feature #57: API error response displayed in UI** ✅ PASSING
+- Validation errors shown inline (e.g., "Subject and payload are required.")
+- Server errors caught with "Failed to send command: Server returned {status}"
+- Network errors shown via dismissible banner ("Unable to connect to server...")
+- App continues functioning after errors - sent valid command after triggering error
+- Device page also has error handling for CRUD operations
+
+### Current Status
+- 3 features completed this session (#42, #56, #57)
+- All verified via browser automation
+- Committed: 74165fe
+
+---
+
 ## Session: 2026-03-16 - Command Details, Device Details, Resend Command (#46, #48, #50)
 
 ### Completed Features
