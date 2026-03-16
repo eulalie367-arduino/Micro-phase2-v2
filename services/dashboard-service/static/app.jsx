@@ -1,8 +1,43 @@
 /* Acropolis Dashboard - React SPA */
 
-const { useState, useEffect, useCallback } = React;
+const { useState, useEffect, useCallback, useRef } = React;
 
 const API_BASE = '/api';
+
+// --- Unsaved Changes Warning ---
+// Global dirty form tracker to warn before navigation
+let _formDirty = false;
+let _formDirtyMessage = 'You have unsaved changes. Are you sure you want to leave this page?';
+
+function setFormDirty(dirty, message) {
+    _formDirty = dirty;
+    if (message) _formDirtyMessage = message;
+}
+
+function isFormDirty() {
+    return _formDirty;
+}
+
+// Hook for components to register their dirty state
+function useUnsavedChangesWarning(isDirty) {
+    useEffect(() => {
+        setFormDirty(isDirty);
+        return () => setFormDirty(false);
+    }, [isDirty]);
+
+    // Also warn on browser tab close/refresh
+    useEffect(() => {
+        const handleBeforeUnload = (e) => {
+            if (isDirty) {
+                e.preventDefault();
+                e.returnValue = _formDirtyMessage;
+                return _formDirtyMessage;
+            }
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [isDirty]);
+}
 
 // --- Network Error Banner ---
 // Global network error state shared across components
@@ -704,6 +739,10 @@ function CommandsPage() {
     const [selectedCommand, setSelectedCommand] = useState(null);
     const [subjectFilter, setSubjectFilter] = useState('');
 
+    // Track unsaved form changes
+    const formIsDirty = newCmd.subject.trim() !== '' || newCmd.payload.trim() !== '';
+    useUnsavedChangesWarning(formIsDirty);
+
     const loadCommands = useCallback(() => {
         const url = subjectFilter.trim()
             ? API_BASE + '/commands?subject=' + encodeURIComponent(subjectFilter.trim())
@@ -908,7 +947,7 @@ function DeviceDetailView({ device, onBack }) {
     );
 }
 
-function DevicesPage() {
+function DevicesPage({ deepLinkDeviceId, onDeepLinkConsumed }) {
     const [devices, setDevices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
@@ -916,12 +955,35 @@ function DevicesPage() {
     const [editingDevice, setEditingDevice] = useState(null);
     const [selectedDevice, setSelectedDevice] = useState(null);
 
+    // Track unsaved form changes
+    const formIsDirty = newDevice.name.trim() !== '' || newDevice.type.trim() !== '';
+    useUnsavedChangesWarning(formIsDirty);
+
     const loadDevices = useCallback(() => {
         safeFetch(API_BASE + '/devices').then(r => r.json()).then(data => {
             setDevices(data);
             setLoading(false);
         }).catch(err => { console.error(err); setLoading(false); });
     }, []);
+
+    // Handle deep link to /devices/:id
+    useEffect(() => {
+        if (deepLinkDeviceId) {
+            safeFetch(API_BASE + '/devices/' + deepLinkDeviceId)
+                .then(r => {
+                    if (!r.ok) throw new Error('Device not found');
+                    return r.json();
+                })
+                .then(device => {
+                    setSelectedDevice(device);
+                    if (onDeepLinkConsumed) onDeepLinkConsumed();
+                })
+                .catch(err => {
+                    console.error('Deep link device fetch failed:', err);
+                    if (onDeepLinkConsumed) onDeepLinkConsumed();
+                });
+        }
+    }, [deepLinkDeviceId]);
 
     useEffect(() => { loadDevices(); }, [loadDevices]);
 
@@ -1161,12 +1223,23 @@ const PAGE_TITLES = {
 };
 
 function App() {
+    const getDeepLinkDeviceId = () => {
+        const path = window.location.pathname;
+        const match = path.match(/^\/devices\/(\d+)$/);
+        return match ? parseInt(match[1], 10) : null;
+    };
+
     const getPageFromUrl = () => {
         // First check hash (takes priority for SPA navigation)
         const hash = window.location.hash.replace('#', '');
         if (hash) return hash;
         // Then check pathname for direct URL access
         const path = window.location.pathname;
+        // Check for /devices/:id deep link pattern
+        if (path.match(/^\/devices\/\d+$/)) {
+            window.location.hash = 'devices';
+            return 'devices';
+        }
         if (path && path !== '/' && PATH_TO_PAGE[path]) {
             // Set hash to match so subsequent navigation works correctly
             window.location.hash = PATH_TO_PAGE[path];
@@ -1176,17 +1249,37 @@ function App() {
     };
 
     const [currentPage, setCurrentPage] = useState(getPageFromUrl);
+    const [deepLinkDeviceId, setDeepLinkDeviceId] = useState(getDeepLinkDeviceId);
 
     // Update document title when page changes
     useEffect(() => {
         document.title = PAGE_TITLES[currentPage] || (currentPage + ' - Acropolis');
     }, [currentPage]);
 
+    const previousHashRef = useRef(window.location.hash);
+
     useEffect(() => {
-        const handleHashChange = () => setCurrentPage(getPageFromUrl());
+        const handleHashChange = () => {
+            if (isFormDirty()) {
+                const confirmed = window.confirm('You have unsaved changes. Are you sure you want to leave this page?');
+                if (!confirmed) {
+                    // Restore previous hash without triggering another hashchange
+                    window.removeEventListener('hashchange', handleHashChange);
+                    window.location.hash = previousHashRef.current;
+                    window.addEventListener('hashchange', handleHashChange);
+                    return;
+                }
+                setFormDirty(false);
+            }
+            previousHashRef.current = window.location.hash;
+            setCurrentPage(getPageFromUrl());
+        };
         window.addEventListener('hashchange', handleHashChange);
         return () => window.removeEventListener('hashchange', handleHashChange);
     }, []);
+
+    // Clear deep link device ID after it's been consumed
+    const clearDeepLinkDeviceId = () => setDeepLinkDeviceId(null);
 
     const renderPage = () => {
         switch (currentPage) {
@@ -1194,7 +1287,7 @@ function App() {
             case 'telemetry': return <TelemetryPage />;
             case 'log-viewer': return <LogViewerPage />;
             case 'commands': return <CommandsPage />;
-            case 'devices': return <DevicesPage />;
+            case 'devices': return <DevicesPage deepLinkDeviceId={deepLinkDeviceId} onDeepLinkConsumed={clearDeepLinkDeviceId} />;
             case 'error-test': return <ErrorTestPage />;
             default: return <NotFoundPage pageName={currentPage} />;
         }
