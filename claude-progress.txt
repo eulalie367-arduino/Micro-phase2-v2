@@ -749,3 +749,32 @@ The next agent session should work on remaining in-progress features. The Docker
 
 - **Features passing**: 5/10 (50%)
 - **Session accomplishments**: Implemented ci-manager.py CI orchestration script
+
+## Session: 2026-03-15 - Feature Verification Batch (#62, #63, #65)
+
+### Completed Features
+
+**Feature #62: Command form subject maps to NATS subject** ✅ PASSING
+- Navigated to Commands page, entered subject "command.led.toggle" and payload
+- Submitted via UI Send button
+- Verified API stored correct subject (command.led.toggle)
+- Status "sent" confirms NATS publish used the correct subject
+- Zero console errors
+
+**Feature #63: Device list populated from API not hardcoded** ✅ PASSING
+- Verified empty API returns "Device List (0)" / "No devices registered" in UI
+- Created device via API → UI shows "Device List (1)" with correct device
+- Created second device → UI shows "Device List (2)" with both devices
+- All data driven by GET /api/devices, no hardcoded data
+- Zero console errors
+
+**Feature #65: API response format matches frontend expectations** ✅ PASSING
+- GET /api/commands returns JSON array with keys: id, subject, payload, status, created_at
+- GET /api/devices returns JSON array with keys: id, name, type, status, last_seen
+- Frontend renders both correctly without errors
+- Zero console errors
+
+### Current Status
+- 3 features verified this session (#62, #63, #65)
+- No code changes needed - all features already implemented correctly
+- 64/83 features passing (77.1%)
