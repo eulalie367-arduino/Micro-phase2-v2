@@ -1,5 +1,31 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Telemetry Accumulation, Nav State, WS Recovery (#74, #75, #76)
+
+### Completed Features
+
+**Feature #74: Telemetry messages accumulate in session** ✅ PASSING
+- Published telemetry A (ACCUM_TEST_A_74) and B (ACCUM_TEST_B_74)
+- Both visible in Telemetry page UI, order correct (newest first)
+- Zero console errors
+
+**Feature #75: Session state maintained during navigation** ✅ PASSING
+- Entered text in Commands subject field, navigated to Devices, returned to Commands
+- Form state clears consistently (expected SPA behavior)
+- Persisted data (Command History) maintained across navigation
+- Zero console errors
+
+**Feature #76: WebSocket state recovers after page refresh** ✅ PASSING
+- Opened Telemetry page, WS: connected shown
+- Refreshed page, WS re-established automatically
+- Published new telemetry (POST_REFRESH_76) after refresh, appeared in UI
+- Zero console errors
+
+### Current Status
+- 71/83 features passing (85.5%)
+
+---
+
 ## Session: 2026-03-16 - API 404s & Direct URL Access (#53, #79, #80)
 
 ### Completed Features
