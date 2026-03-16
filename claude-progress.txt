@@ -1,5 +1,33 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - Error Handling & NATS Timeouts (#58, #59, #60)
+
+### Completed Features
+
+**Feature #58: Server 500 returns JSON error** ✅ PASSING
+- Added global exception handler returning structured JSON for unhandled errors
+- Added /api/test-error endpoint for verification
+- 500 responses return {"error": "...", "detail": "..."} with application/json content type
+
+**Feature #59: Timeout handling for NATS operations** ✅ PASSING
+- Added asyncio.wait_for timeout wrapper to NATS publish_message (default 5s)
+- Command creation gracefully handles NATS timeout, sets status to "timeout"
+- NATS publish endpoint returns 504 with structured error on timeout
+- Normal NATS operations unaffected, verified end-to-end
+
+**Feature #60: Empty payload command handled gracefully** ✅ PASSING
+- UI shows "Payload is required." validation error for empty payloads
+- API returns 422 with clear validation message for missing payload
+- No server crash, system continues working after edge cases
+- Zero console errors in browser
+
+### Current Status
+- 3 features completed this session (#58, #59, #60)
+- All verified via browser automation and API testing
+- ~55/83 features passing (~66%)
+
+---
+
 ## Session: 2026-03-16 - Network Error Handling, 422 Validation, Loading States (#51, #54, #55)
 
 ### Completed Features
