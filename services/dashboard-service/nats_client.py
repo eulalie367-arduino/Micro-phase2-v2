@@ -145,8 +145,20 @@ async def disconnect_nats():
         logger.info("Disconnected from NATS")
 
 
-async def publish_message(subject: str, payload: str) -> bool:
-    """Publish a message to a NATS subject."""
+async def publish_message(subject: str, payload: str, timeout: float = 5.0) -> bool:
+    """Publish a message to a NATS subject with timeout handling.
+
+    Args:
+        subject: NATS subject to publish to.
+        payload: Message payload string.
+        timeout: Timeout in seconds for the publish+flush operation (default 5s).
+
+    Returns:
+        True if published successfully, False otherwise.
+
+    Raises:
+        asyncio.TimeoutError: If the operation exceeds the timeout.
+    """
     global _nc
 
     if not _nc or not _nc.is_connected:
@@ -154,13 +166,24 @@ async def publish_message(subject: str, payload: str) -> bool:
         return False
 
     try:
-        await _nc.publish(subject, payload.encode("utf-8"))
-        await _nc.flush()
+        await asyncio.wait_for(
+            _publish_with_flush(_nc, subject, payload),
+            timeout=timeout,
+        )
         logger.info("Published to NATS: subject=%s", subject)
         return True
+    except asyncio.TimeoutError:
+        logger.error("NATS publish timed out after %.1fs: subject=%s", timeout, subject)
+        raise
     except Exception as e:
         logger.error("Failed to publish to NATS: %s", e)
         return False
+
+
+async def _publish_with_flush(nc, subject: str, payload: str):
+    """Internal helper: publish and flush as a single awaitable."""
+    await nc.publish(subject, payload.encode("utf-8"))
+    await nc.flush()
 
 
 def is_connected() -> bool:

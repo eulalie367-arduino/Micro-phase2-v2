@@ -681,11 +681,15 @@ function CommandDetailModal({ command, onClose }) {
 // --- Commands Page ---
 function CommandsPage() {
     const [commands, setCommands] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [newCmd, setNewCmd] = useState({ subject: '', payload: '' });
     const [selectedCommand, setSelectedCommand] = useState(null);
 
     const loadCommands = useCallback(() => {
-        safeFetch(API_BASE + '/commands').then(r => r.json()).then(setCommands).catch(console.error);
+        safeFetch(API_BASE + '/commands').then(r => r.json()).then(data => {
+            setCommands(data);
+            setLoading(false);
+        }).catch(err => { console.error(err); setLoading(false); });
     }, []);
 
     useEffect(() => { loadCommands(); }, [loadCommands]);
@@ -730,6 +734,26 @@ function CommandsPage() {
         safeFetch(API_BASE + '/commands/' + id, { method: 'DELETE' })
             .then(() => loadCommands())
             .catch(console.error);
+    };
+
+    const resendCommand = (cmd) => {
+        setCmdFeedback(null);
+        safeFetch(API_BASE + '/commands', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subject: cmd.subject, payload: cmd.payload }),
+        }).then(r => {
+            if (!r.ok) throw new Error('Server returned ' + r.status);
+            return r.json();
+        }).then(result => {
+            setCmdFeedback({ type: 'success', message: 'Command resent successfully (new ID: ' + result.id + ')' });
+            setTimeout(() => setCmdFeedback(null), 4000);
+            loadCommands();
+        }).catch(err => {
+            console.error('Resend error:', err);
+            setCmdFeedback({ type: 'error', message: 'Failed to resend command: ' + err.message });
+            setTimeout(() => setCmdFeedback(null), 8000);
+        });
     };
 
     const clearHistory = () => {
@@ -786,7 +810,7 @@ function CommandsPage() {
                                 <th>Payload</th>
                                 <th>Status</th>
                                 <th>Created</th>
-                                <th>Action</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -797,7 +821,11 @@ function CommandsPage() {
                                     <td>{cmd.payload}</td>
                                     <td><span className={"badge badge-" + cmd.status}>{cmd.status}</span></td>
                                     <td>{cmd.created_at}</td>
-                                    <td><button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); deleteCommand(cmd.id); }}>Delete</button></td>
+                                    <td>
+                                        <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); resendCommand(cmd); }}>Resend</button>
+                                        {' '}
+                                        <button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); deleteCommand(cmd.id); }}>Delete</button>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>

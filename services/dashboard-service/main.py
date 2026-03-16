@@ -15,6 +15,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from database import init_db, get_connection, check_connection
+import asyncio
+
 from nats_client import (
     connect_nats, disconnect_nats, publish_message, is_connected,
     register_ws_client, unregister_ws_client,
@@ -37,6 +39,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# --- Global exception handler for 500 errors ---
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Return structured JSON for any unhandled server error."""
+    logger.error("Unhandled exception on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal server error", "detail": str(exc)},
+    )
+
+
+# --- Test endpoint to trigger a 500 error ---
+
+@app.get("/api/test-error")
+async def test_error():
+    """Intentionally raise an unhandled error for testing purposes."""
+    raise RuntimeError("Intentional test error for 500 response verification")
 
 
 # --- Static files ---
@@ -137,10 +159,20 @@ class NatsPublish(BaseModel):
 @app.post("/api/nats/publish")
 async def nats_publish(msg: NatsPublish):
     """Publish a message to a NATS subject."""
-    ok = await publish_message(msg.subject, msg.payload)
-    if not ok:
-        raise HTTPException(status_code=503, detail="NATS not connected")
-    return {"published": True, "subject": msg.subject}
+    try:
+        ok = await publish_message(msg.subject, msg.payload)
+        if not ok:
+            raise HTTPException(status_code=503, detail="NATS not connected")
+        return {"published": True, "subject": msg.subject}
+    except asyncio.TimeoutError:
+        return JSONResponse(
+            status_code=504,
+            content={
+                "error": "NATS publish timed out",
+                "subject": msg.subject,
+                "detail": "The NATS server did not respond within the timeout period",
+            },
+        )
 
 
 # --- Commands CRUD ---
@@ -170,15 +202,23 @@ async def create_command(cmd: CommandCreate):
         conn.commit()
         command_id = cursor.lastrowid
 
-        # Try to publish to NATS and update status accordingly
-        nats_ok = await publish_message(cmd.subject, cmd.payload)
-        if nats_ok:
+        # Try to publish to NATS with timeout handling
+        try:
+            nats_ok = await publish_message(cmd.subject, cmd.payload)
+            if nats_ok:
+                conn.execute(
+                    "UPDATE commands SET status = ? WHERE id = ?",
+                    ("sent", command_id),
+                )
+                conn.commit()
+                logger.info("Command %d published to NATS, status updated to 'sent'", command_id)
+        except asyncio.TimeoutError:
             conn.execute(
                 "UPDATE commands SET status = ? WHERE id = ?",
-                ("sent", command_id),
+                ("timeout", command_id),
             )
             conn.commit()
-            logger.info("Command %d published to NATS, status updated to 'sent'", command_id)
+            logger.warning("Command %d NATS publish timed out, status set to 'timeout'", command_id)
 
         row = conn.execute(
             "SELECT id, subject, payload, status, created_at FROM commands WHERE id = ?",
