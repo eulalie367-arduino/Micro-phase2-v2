@@ -625,7 +625,9 @@ function LogViewerPage() {
             </div>
             <div className="card">
                 <h2>Log Entries ({logs.length})</h2>
-                {logs.length === 0 ? (
+                {logsLoading ? (
+                    <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading logs...</p></div>
+                ) : logs.length === 0 ? (
                     <div className="empty-state"><p>No log entries yet</p></div>
                 ) : (
                     logs.map(log => (
