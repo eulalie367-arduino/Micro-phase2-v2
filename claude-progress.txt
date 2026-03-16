@@ -1,5 +1,32 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - URL Routing & Deep Links (#81, #82, #83)
+
+### Completed Features
+
+**Feature #81: Direct URL access to /logs works** ✅ PASSING
+- /logs URL correctly serves SPA and maps to log-viewer page via PATH_TO_PAGE
+- Page title updates to "Log Viewer - Acropolis"
+- Zero console errors
+
+**Feature #82: Malformed URL params handled gracefully** ✅ PASSING
+- Tested XSS params, path traversal, null bytes, HTML injection in query strings
+- App loads normally in all cases, no script execution or crashes
+- React hash-based routing ignores query params safely
+
+**Feature #83: Deep link to device detail works** ✅ PASSING
+- Added /devices/:id deep link support in App routing
+- getDeepLinkDeviceId extracts device ID from pathname
+- DevicesPage auto-fetches device by ID and shows DeviceDetailView
+- Verified with created device, navbar present, back button works
+- Zero console errors
+
+### Current Status
+- 3 features completed this session (#81, #82, #83)
+- 73/83 features passing (88.0%)
+
+---
+
 ## Session: 2026-03-16 - Telemetry Accumulation, Nav State, WS Recovery (#74, #75, #76)
 
 ### Completed Features
