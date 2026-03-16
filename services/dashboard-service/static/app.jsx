@@ -702,13 +702,17 @@ function CommandsPage() {
     const [loading, setLoading] = useState(true);
     const [newCmd, setNewCmd] = useState({ subject: '', payload: '' });
     const [selectedCommand, setSelectedCommand] = useState(null);
+    const [subjectFilter, setSubjectFilter] = useState('');
 
     const loadCommands = useCallback(() => {
-        safeFetch(API_BASE + '/commands').then(r => r.json()).then(data => {
+        const url = subjectFilter.trim()
+            ? API_BASE + '/commands?subject=' + encodeURIComponent(subjectFilter.trim())
+            : API_BASE + '/commands';
+        safeFetch(url).then(r => r.json()).then(data => {
             setCommands(data);
             setLoading(false);
         }).catch(err => { console.error(err); setLoading(false); });
-    }, []);
+    }, [subjectFilter]);
 
     useEffect(() => { loadCommands(); }, [loadCommands]);
 
@@ -816,6 +820,12 @@ function CommandsPage() {
                     {commands.length > 0 && (
                         <button className="btn btn-danger btn-sm" onClick={clearHistory}>Clear History</button>
                     )}
+                </div>
+                <div className="form-row" style={{marginBottom: '12px'}}>
+                    <div className="form-group" style={{flex: '1'}}>
+                        <label>Filter by Subject</label>
+                        <input className="form-input" value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)} placeholder="e.g. command.led" data-testid="subject-filter" />
+                    </div>
                 </div>
                 {loading ? (
                     <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading commands...</p></div>

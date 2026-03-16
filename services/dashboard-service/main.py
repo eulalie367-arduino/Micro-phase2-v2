@@ -190,13 +190,20 @@ async def nats_publish(msg: NatsPublish):
 # --- Commands CRUD ---
 
 @app.get("/api/commands")
-async def list_commands():
-    """List all commands."""
+async def list_commands(subject: Optional[str] = None):
+    """List all commands, optionally filtered by subject."""
     conn = get_connection()
     try:
-        rows = conn.execute(
-            "SELECT id, subject, payload, status, created_at FROM commands ORDER BY id DESC"
-        ).fetchall()
+        if subject:
+            rows = conn.execute(
+                "SELECT id, subject, payload, status, created_at FROM commands "
+                "WHERE subject LIKE ? ORDER BY id DESC",
+                (f"%{subject}%",),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, subject, payload, status, created_at FROM commands ORDER BY id DESC"
+            ).fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()
@@ -500,7 +507,12 @@ async def websocket_telemetry(websocket: WebSocket):
 
 @app.get("/{full_path:path}")
 async def spa_catch_all(full_path: str):
-    """Serve the React SPA for any non-API route (SPA routing support)."""
+    """Serve the React SPA for any non-API route. Return 404 for unknown /api/ routes."""
+    if full_path.startswith("api/") or full_path == "api":
+        return JSONResponse(
+            status_code=404,
+            content={"error": "Not found", "detail": f"Endpoint /{full_path} does not exist"},
+        )
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 
