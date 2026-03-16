@@ -1,5 +1,31 @@
 # Project Acropolis - Development Progress
 
+## Session: 2026-03-16 - API 404s & Direct URL Access (#53, #79, #80)
+
+### Completed Features
+
+**Feature #53: API returns 404 for invalid endpoints** ✅ PASSING
+- Modified SPA catch-all to return 404 JSON for unknown /api/* routes
+- GET /api/nonexistent now returns {"error": "Not found", "detail": "..."} with 404 status
+- Non-API routes still serve SPA index.html correctly
+- No server crash on invalid endpoints
+
+**Feature #79: Direct URL access to /commands works** ✅ PASSING
+- PATH_TO_PAGE mapping already included /commands
+- Navigating directly to http://localhost:3000/commands loads Commands page
+- Nav bar present, data loads from API, zero console errors
+
+**Feature #80: Direct URL access to /devices works** ✅ PASSING
+- PATH_TO_PAGE mapping already included /devices
+- Navigating directly to http://localhost:3000/devices loads Devices page
+- Data loads from API, zero console errors
+
+### Current Status
+- 71/83 features passing (~85.5%)
+- 3 features completed this session
+
+---
+
 ## Session: 2026-03-16 - Error Handling & NATS Timeouts (#58, #59, #60)
 
 ### Completed Features
