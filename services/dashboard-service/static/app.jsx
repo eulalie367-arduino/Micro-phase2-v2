@@ -483,7 +483,9 @@ function TelemetryPage() {
                         <button className="btn btn-primary btn-sm" onClick={loadTelemetry}>Refresh</button>
                     </div>
                 </div>
-                {telemetry.length === 0 ? (
+                {loading ? (
+                    <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading telemetry...</p></div>
+                ) : telemetry.length === 0 ? (
                     <div className="empty-state"><p>No telemetry data received yet</p></div>
                 ) : (
                     <table className="data-table">
@@ -520,15 +522,23 @@ function TelemetryPage() {
 // --- Log Viewer Page ---
 function LogViewerPage() {
     const [logs, setLogs] = useState([]);
+    const [logsLoading, setLogsLoading] = useState(true);
     const [natsMessages, setNatsMessages] = useState([]);
+    const [natsLoading, setNatsLoading] = useState(true);
     const [newLog, setNewLog] = useState({ level: 'INFO', message: '' });
 
     const loadLogs = useCallback(() => {
-        safeFetch(API_BASE + '/logs').then(r => r.json()).then(setLogs).catch(console.error);
+        safeFetch(API_BASE + '/logs').then(r => r.json()).then(data => {
+            setLogs(data);
+            setLogsLoading(false);
+        }).catch(err => { console.error(err); setLogsLoading(false); });
     }, []);
 
     const loadNatsMessages = useCallback(() => {
-        safeFetch(API_BASE + '/nats-messages').then(r => r.json()).then(setNatsMessages).catch(console.error);
+        safeFetch(API_BASE + '/nats-messages').then(r => r.json()).then(data => {
+            setNatsMessages(data);
+            setNatsLoading(false);
+        }).catch(err => { console.error(err); setNatsLoading(false); });
     }, []);
 
     useEffect(() => { loadLogs(); loadNatsMessages(); }, [loadLogs, loadNatsMessages]);
@@ -562,7 +572,9 @@ function LogViewerPage() {
                     <h2>NATS Messages ({natsMessages.length})</h2>
                     <button className="btn btn-primary btn-sm" onClick={loadNatsMessages}>Refresh</button>
                 </div>
-                {natsMessages.length === 0 ? (
+                {natsLoading ? (
+                    <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading messages...</p></div>
+                ) : natsMessages.length === 0 ? (
                     <div className="empty-state"><p>No NATS messages yet</p></div>
                 ) : (
                     <table className="data-table">
@@ -886,13 +898,17 @@ function DeviceDetailView({ device, onBack }) {
 
 function DevicesPage() {
     const [devices, setDevices] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [newDevice, setNewDevice] = useState({ name: '', type: '', status: 'offline' });
     const [feedback, setFeedback] = useState(null);
     const [editingDevice, setEditingDevice] = useState(null);
     const [selectedDevice, setSelectedDevice] = useState(null);
 
     const loadDevices = useCallback(() => {
-        safeFetch(API_BASE + '/devices').then(r => r.json()).then(setDevices).catch(console.error);
+        safeFetch(API_BASE + '/devices').then(r => r.json()).then(data => {
+            setDevices(data);
+            setLoading(false);
+        }).catch(err => { console.error(err); setLoading(false); });
     }, []);
 
     useEffect(() => { loadDevices(); }, [loadDevices]);
@@ -999,7 +1015,9 @@ function DevicesPage() {
             </div>
             <div className="card">
                 <h2>Device List ({devices.length})</h2>
-                {devices.length === 0 ? (
+                {loading ? (
+                    <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading devices...</p></div>
+                ) : devices.length === 0 ? (
                     <div className="empty-state"><p>No devices registered</p></div>
                 ) : (
                     <table className="data-table">

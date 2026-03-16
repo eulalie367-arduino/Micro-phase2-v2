@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, validator
 from typing import Optional
 
 from starlette.requests import Request
@@ -84,6 +84,18 @@ class CommandCreate(BaseModel):
     subject: str
     payload: str
     status: Optional[str] = "pending"
+
+    @validator("subject")
+    def subject_not_empty(cls, v):
+        if not v or not v.strip():
+            raise ValueError("Subject is required and cannot be empty")
+        return v.strip()
+
+    @validator("payload")
+    def payload_not_empty(cls, v):
+        if not v or not v.strip():
+            raise ValueError("Payload is required and cannot be empty")
+        return v
 
 
 class TelemetryCreate(BaseModel):
