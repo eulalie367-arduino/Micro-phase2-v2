@@ -561,6 +561,9 @@ function LogViewerPage() {
     const [natsMessages, setNatsMessages] = useState([]);
     const [natsLoading, setNatsLoading] = useState(true);
     const [newLog, setNewLog] = useState({ level: 'INFO', message: '' });
+    const [autoScroll, setAutoScroll] = useState(true);
+    const natsTableRef = useRef(null);
+    const prevMessageCountRef = useRef(0);
 
     const loadLogs = useCallback(() => {
         safeFetch(API_BASE + '/logs').then(r => r.json()).then(data => {
@@ -584,6 +587,14 @@ function LogViewerPage() {
         return () => clearInterval(interval);
     }, [loadNatsMessages]);
 
+    // Auto-scroll to newest message when new messages arrive
+    useEffect(() => {
+        if (natsMessages.length > prevMessageCountRef.current && autoScroll && natsTableRef.current) {
+            natsTableRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        prevMessageCountRef.current = natsMessages.length;
+    }, [natsMessages, autoScroll]);
+
     const addLog = () => {
         if (!newLog.message.trim()) return;
         safeFetch(API_BASE + '/logs', {
@@ -605,13 +616,20 @@ function LogViewerPage() {
             <div className="card">
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                     <h2>NATS Messages ({natsMessages.length})</h2>
-                    <button className="btn btn-primary btn-sm" onClick={loadNatsMessages}>Refresh</button>
+                    <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+                        <label style={{display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', fontSize: '0.85rem'}}>
+                            <input type="checkbox" checked={autoScroll} onChange={e => setAutoScroll(e.target.checked)} data-testid="auto-scroll-toggle" />
+                            Auto-scroll
+                        </label>
+                        <button className="btn btn-primary btn-sm" onClick={loadNatsMessages}>Refresh</button>
+                    </div>
                 </div>
                 {natsLoading ? (
                     <div className="loading-state" data-testid="loading-indicator"><div className="loading-spinner"></div><p>Loading messages...</p></div>
                 ) : natsMessages.length === 0 ? (
                     <div className="empty-state"><p>No NATS messages yet</p></div>
                 ) : (
+                    <div ref={natsTableRef} style={{maxHeight: '500px', overflowY: 'auto'}} data-testid="nats-messages-container">
                     <table className="data-table">
                         <thead>
                             <tr>
@@ -634,6 +652,7 @@ function LogViewerPage() {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 )}
             </div>
             <div className="card">
@@ -1257,16 +1276,21 @@ function App() {
     }, [currentPage]);
 
     const previousHashRef = useRef(window.location.hash);
+    const restoringHashRef = useRef(false);
 
     useEffect(() => {
         const handleHashChange = () => {
+            // Skip if we're restoring the hash after a cancelled navigation
+            if (restoringHashRef.current) {
+                restoringHashRef.current = false;
+                return;
+            }
             if (isFormDirty()) {
                 const confirmed = window.confirm('You have unsaved changes. Are you sure you want to leave this page?');
                 if (!confirmed) {
-                    // Restore previous hash without triggering another hashchange
-                    window.removeEventListener('hashchange', handleHashChange);
+                    // Restore previous hash - set flag to skip the resulting hashchange
+                    restoringHashRef.current = true;
                     window.location.hash = previousHashRef.current;
-                    window.addEventListener('hashchange', handleHashChange);
                     return;
                 }
                 setFormDirty(false);
