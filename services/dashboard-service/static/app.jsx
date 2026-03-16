@@ -693,7 +693,18 @@ function CommandsPage() {
     const [cmdFeedback, setCmdFeedback] = useState(null);
 
     const sendCommand = () => {
-        if (!newCmd.subject.trim() || !newCmd.payload.trim()) return;
+        if (!newCmd.subject.trim() && !newCmd.payload.trim()) {
+            setCmdFeedback({ type: 'error', message: 'Subject and payload are required.' });
+            return;
+        }
+        if (!newCmd.subject.trim()) {
+            setCmdFeedback({ type: 'error', message: 'Subject is required.' });
+            return;
+        }
+        if (!newCmd.payload.trim()) {
+            setCmdFeedback({ type: 'error', message: 'Payload is required.' });
+            return;
+        }
         setCmdFeedback(null);
         safeFetch(API_BASE + '/commands', {
             method: 'POST',
